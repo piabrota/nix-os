@@ -288,6 +288,28 @@ pub fn services_test() {
   assert !string.contains(page.hermes(), "☤")
 }
 
+// Design A frames marola's embeddable map: one iframe per language, each in the embed's own code,
+// lazy, and no script of ours.
+pub fn marola_embed_test() {
+  list.each(
+    [
+      #(page.fabric(), "en"),
+      #(page.fabric_in("pt-BR"), "pt-BR"),
+      #(page.fabric_in("zh-CN"), "zh-Hant"),
+      #(page.fabric_in("ja-JP"), "ja"),
+    ],
+    fn(p) {
+      let #(html, lang) = p
+      assert string.contains(
+        html,
+        "src=\"https://marola.dev/embed?area=rio&amp;lang=" <> lang <> "\"",
+      )
+      assert string.contains(html, "class=\"map-frame\"")
+      assert string.contains(html, "loading=\"lazy\"")
+    },
+  )
+}
+
 // The metrics page has no login, so design A says `public`; the OpenRig UI keeps its login.
 pub fn metrics_public_test() {
   let assert Ok(metrics) =

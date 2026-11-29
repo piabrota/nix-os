@@ -35,6 +35,7 @@ pub fn view(lang: String) -> Element(msg) {
     ]),
     html.main([], [
       services(lang),
+      map(lang),
       community.projects(lang),
       ..community.sections(lang)
     ]),
@@ -83,4 +84,40 @@ fn service(s: Service, lang: String) -> Element(msg) {
       html.span([attribute.class("host")], [html.text(s.host <> " ↗")]),
     ]),
   ])
+}
+
+/// marola's embeddable map (marola-site's ADR 0008): an iframe of `/embed`, the chrome-less page.
+/// It shows Rio de Janeiro, where this site is made, and its look stays marola's.
+fn map(lang: String) -> Element(msg) {
+  html.section([attribute.class("wrap"), attribute.id("map")], [
+    parts.section_head(i18n.t(lang, "head.map"), i18n.t(lang, "note.map")),
+    html.p([attribute.class("sub")], [html.text(i18n.t(lang, "sub.map"))]),
+    html.div([attribute.class("map-frame")], [
+      html.iframe([
+        attribute.src(
+          "https://marola.dev/embed?area=rio&lang=" <> embed_lang(lang),
+        ),
+        attribute.title(i18n.t(lang, "map.title")),
+        attribute.attribute("width", "100%"),
+        attribute.attribute("height", "560"),
+        attribute.attribute("loading", "lazy"),
+        attribute.attribute("referrerpolicy", "no-referrer"),
+      ]),
+    ]),
+    html.p([attribute.class("map-note")], [
+      html.a([attribute.href("https://marola.dev/?area=rio")], [
+        html.text(i18n.t(lang, "map.link")),
+      ]),
+    ]),
+  ])
+}
+
+/// marola's own language codes; its Chinese is Traditional, the closest it serves to this page's.
+fn embed_lang(lang: String) -> String {
+  case lang {
+    "pt-BR" -> "pt-BR"
+    "ja-JP" -> "ja"
+    "zh-CN" -> "zh-Hant"
+    _ -> "en"
+  }
 }
