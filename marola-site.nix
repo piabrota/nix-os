@@ -79,7 +79,7 @@ in
       type = types.listOf types.str;
       default = [ ];
       example = [ "https://cantodasaguas.org" ];
-      description = "The origins whose pages may frame /embed, one per line (MAROLA_EMBED_FROM). Empty: frame-ancestors 'none', so nobody frames the map. A partner asks to be added; never a wildcard.";
+      description = "The origins whose pages may frame /embed (MAROLA_EMBED_FROM, space-separated). Empty: frame-ancestors 'none', so nobody frames the map. A partner asks to be added; never a wildcard.";
     };
     port = mkOption {
       type = types.port;
@@ -174,8 +174,9 @@ in
         MAROLA_GITHUB_CLIENT_ID = cfg.github.clientId;
         MAROLA_GITHUB_CLIENT_SECRET_FILE = "%d/github-client-secret";
       } // optionalAttrs (cfg.embedFrom != [ ]) {
-        # One origin per line; systemd reads \n in Environment= as a newline.
-        MAROLA_EMBED_FROM = lib.concatStringsSep "\\n" cfg.embedFrom;
+        # systemd passes Environment= literally: a \n here would reach the server as a backslash and
+        # an n, and frame-ancestors would refuse every origin. Spaces separate the origins.
+        MAROLA_EMBED_FROM = lib.concatStringsSep " " cfg.embedFrom;
       };
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/marola-server";
