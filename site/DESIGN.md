@@ -76,6 +76,12 @@ font file is stored here.
   (`services` in `mockups/data.nix`): the mark, the name in Fjalla One, an uppercase pill that says
   whether it is `public` (green) or needs the `login` (dashed), the line, and the host in mono and
   `--accent-text`, pinned to the bottom of the card. The name's link covers the card. The mockups do not draw them.
+- **The map**, on A, after the services: marola's embeddable map, `https://marola.dev/embed?area=rio`
+  in an iframe 100% wide and 560 px tall (420 px on a phone), on `--surface` inside the cards' 12 px
+  radius. The frame is this page's; the map, its rail and its notice are marola's, and the iframe
+  stays lazy. A link under it opens the full map on marola.dev. The section says it is an iframe,
+  because the look inside is not this file's. The mockups do not draw it, as they do not draw the
+  services.
 - **Tiles**, on A: the logo, the tags (the state pill, the language, own or personal), the name in Fjalla One, the
   blurb, the licence and the address, then the commit line: the same slots in the same order in every
   tile. The logo box is 44 px, the tags row keeps room for two lines, and the footer (the licence and

@@ -25,6 +25,11 @@ with a GitHub pill and their website, when they have one), the **partners** (mar
 ouroboric, with their logos) and the **forks**, a PUBLIC inventory of every fork under piabrota, as
 h0ffmann/h0ffmann lists its own:
 
+Design A also carries, after the services, **the map**: an iframe of marola.dev's chrome-less embed at
+`area=rio`, inside this page's card frame, under a note that says it is an iframe. It is the test of
+marola's embeddable map (marola-site's ADR 0008), and `/embed` allows this site's two origins to
+frame it (`embedFrom` in `hosts/piabrota2/default.nix`). The map inside keeps marola's look.
+
 ![Design A, the whole page, dark: the tiles, then the structure, the dogma, the board, the partners and the forks](images/site-fabric-full-dark.png)
 
 All three wear picasso's look in piabrota's colours, dark first and light when the visitor asks

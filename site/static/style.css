@@ -305,6 +305,13 @@ span.where { color: var(--muted); }
 .access.is-public { color: var(--ok); border-color: var(--ok); }
 .access.is-login { border-style: dashed; }
 
+/* A · the map: marola's embed in an iframe. The frame is ours; the map inside is marola's look. */
+.map-frame { margin: 18px 0 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.map-frame iframe { display: block; width: 100%; height: 560px; border: 0; }
+.map-note { margin: 10px 0 0; font: 400 12.5px/1.4 var(--mono); }
+.map-note a { color: var(--accent-text); }
+@media (max-width: 760px) { .map-frame iframe { height: 420px; } }
+
 /* /figures: one card a figure, its PNG on top (figures-site/default.nix writes the page). */
 .figures-grid { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .figure-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: border-color .15s ease, transform .15s ease; }

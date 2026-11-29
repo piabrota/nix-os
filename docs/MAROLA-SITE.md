@@ -63,9 +63,11 @@ its lagoons, the Canto das Águas pin links to the institute, and CL opens on th
 with IMA/SC's 31 points — and `/embed`, the chrome-less map a partner frames. The areas file changed,
 so `marola-tiles` re-cuts the file on the first deploy after this pin, and the board kick starts a
 build at once. The embed's `frame-ancestors` comes from `embedFrom` (`MAROLA_EMBED_FROM`, one origin
-per line, empty: `'none'`); the host sets Canto das Águas, so only that site may frame the map. After
-the deploy, `curl -sI https://marola.dev/embed | grep -i frame-ancestors` answers
-`https://cantodasaguas.org`, and `https://marola.dev/` still answers `'none'`.
+per line, empty: `'none'`); the host sets Canto das Águas and both names of this site, so only those
+origins may frame the map. After the deploy, `curl -sI https://marola.dev/embed | grep -i frame-ancestors`
+lists them all, and `https://marola.dev/` still answers `'none'`. The site frames it on design A, under
+the services, at `area=rio`: the map test is a section of `www.piabrota.art`, and its iframe keeps
+`loading="lazy"`.
 
 The `57c25dc` pin (2026-11-26, the squash merge of marola-site#278, after #276 and #277) adds the Litoral do Paraná — the Ilha do Mel view,
 IAT/PR's 59 bathing-water points and 67 OpenStreetMap trails — the saturated light base-map palette,
