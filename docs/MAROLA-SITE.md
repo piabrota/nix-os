@@ -62,10 +62,11 @@ The `d48f391` pin (2026-11-25, marola-site#241) brings the Complexo Lagunar view
 its lagoons, the Canto das Águas pin links to the institute, and CL opens on the bathing-water layer
 with IMA/SC's 31 points — and `/embed`, the chrome-less map a partner frames. The areas file changed,
 so `marola-tiles` re-cuts the file on the first deploy after this pin, and the board kick starts a
-build at once. The embed's `frame-ancestors` comes from `embedFrom` (`MAROLA_EMBED_FROM`, one origin
-per line, empty: `'none'`); the host sets Canto das Águas and both names of this site, so only those
-origins may frame the map. After the deploy, `curl -sI https://marola.dev/embed | grep -i frame-ancestors`
-lists them all, and `https://marola.dev/` still answers `'none'`. The site frames it on design A, under
+build at once. The embed's `frame-ancestors` comes from `embedFrom` (`MAROLA_EMBED_FROM`, space-separated,
+empty: `'none'`); systemd passes the value literally, so the module joins the origins with spaces rather
+than `\n`. The host sets Canto das Águas and both names of this site, so only those origins may frame the
+map. After the deploy, `curl -sI https://marola.dev/embed | grep -i frame-ancestors` lists them all,
+with no backslash, and `https://marola.dev/` still answers `'none'`. The site frames it on design A, under
 the services, at `area=rio`: the map test is a section of `www.piabrota.art`, and its iframe keeps
 `loading="lazy"`.
 
