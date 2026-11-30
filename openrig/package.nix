@@ -11,10 +11,9 @@
 # from the bundled SQLite source. Bump `version`, `commit` and both hashes together.
 { lib, buildNpmPackage, fetchFromGitHub, makeWrapper, nodejs_24 }:
 let
-  version = "0.7.9-main.a0f410e";
-  # The upstream commit that `version` names: a release, or the head of `main` at the time of the
-  # bump.
-  commit = "a0f410e161e60b38e7d7cb6ed1346f89ba3d1aea";
+  version = "0.7.26";
+  # The upstream commit that `version` names: the tag v0.7.26.
+  commit = "78e8058bfdddd90b08f3f292d4c00fa43351142b";
 in
 (buildNpmPackage.override { nodejs = nodejs_24; }) {
   pname = "openrig";
@@ -24,9 +23,9 @@ in
     owner = "mvschwarz";
     repo = "openrig";
     rev = commit;
-    hash = "sha256-z8oQGR3XVc2V3zmn1AuVK8ij8/QqzC0HadQXfMVI7qk=";
+    hash = "sha256-MQ/pUzMJdLFlZBJ/SKC7oQknarxoqOjJvrEQ05UEaGw=";
   };
-  npmDepsHash = "sha256-Z9j11s0be55MGd8mxvtgDGnEIMFR/LA4Ij5sBohs64I=";
+  npmDepsHash = "sha256-r3mJkfqkW2baLpPKeCezd+3s9J2CVSCagWXsynuUy8U=";
 
   nativeBuildInputs = [ makeWrapper ];
 
