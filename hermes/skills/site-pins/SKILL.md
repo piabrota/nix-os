@@ -82,7 +82,9 @@ tool, `vendor/archify`), the thesis source (`thesis/`, a toolkit, not a site), t
 7. Push the branch by name and open the PR against `main`. Body in English, with the sections
    **Summary**, **Tested**, **What changed** (AGENTS.md, "Commits and PRs"); Hermes's PRs also in
    ASD-STE100. For each site, link the compare page:
-   `https://github.com/<source>/compare/<old>...<new>`. Send the owner the link. Never merge.
+   `https://github.com/<source>/compare/<old>...<new>`. Send the owner the link. Never merge. The one
+   exception is `marola-site-pin.yml`: its own PR enables auto-merge after the site package builds,
+   and the owner authorized that standing auto-merge; no person merges that one.
 
 The script is the edit: it writes only the pins. That is not a hand edit of code, so Hermes does
 not need `omp` for it. A fix to a site that does not build is code: that goes through `hermes-omp`,

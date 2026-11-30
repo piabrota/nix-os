@@ -7,8 +7,9 @@ name: marola-site pin
 # pull request is open moves the same branch and edits the same pull request. A commit whose build
 # fails (a stale nix/registry.dat or npmDeps hash in marola-site) opens nothing and fails this run.
 # It looks every 20 minutes and runs by hand; a `repository_dispatch` of type `marola-site-main`
-# runs it at once. Nothing merges by itself: the merge is the owner's, and the merge deploys
-# marola.dev. Copied from room-pin.yml.
+# runs it at once. The pin PR enables auto-merge and merges once the site package built here is
+# green; the owner authorized this one standing auto-merge. The merge deploys marola.dev. Copied
+# from room-pin.yml.
 on:
   schedule:
     - cron: "17,37,57 * * * *"
@@ -123,6 +124,10 @@ jobs:
           if [ -n "$n" ]; then
             gh pr edit "$n" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
           else
-            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --label marola-site-pin \
-              --title "$title" --body-file body.md
+            url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --label marola-site-pin \
+              --title "$title" --body-file body.md)"
+            n="$(gh pr view "$url" --repo "$GITHUB_REPOSITORY" --json number --jq .number)"
+          fi
+          if [ "$(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest == null')" = "true" ]; then
+            gh pr merge "$n" --repo "$GITHUB_REPOSITORY" --auto --squash
           fi
