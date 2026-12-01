@@ -71,7 +71,15 @@ jobs:
             echo "move=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$new" = "$pinned" ] || [ "$new" = "$open" ]; then
+          # A branch that main has moved past cannot merge: nix-os#353 carried the right pin on a base
+          # the previous pin had already changed, and GitHub refused it. Rebuild it on top of main.
+          behind=false
+          if [ -n "$open" ] && [ "$new" = "$open" ]; then
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...agents/marola-site-pin" --jq .status 2>/dev/null || true)
+            if [ "$status" = "diverged" ]; then behind=true; fi
+            echo "the pin branch is ${status:-unknown} against main"
+          fi
+          if [ "$behind" = "false" ] && { [ "$new" = "$pinned" ] || [ "$new" = "$open" ]; }; then
             echo "Nothing to move."
             echo "move=false" >>"$GITHUB_OUTPUT"
           else
@@ -109,7 +117,14 @@ jobs:
           id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)
           git config user.name "${SLUG}[bot]"
           git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
-          git switch -c "$branch"
+          # Always a commit on top of main as it is now, never on the checkout's base: a run queued
+          # behind another pin would otherwise carry a stale base and the pull request would not merge
+          # (nix-os#353). The file the pin step wrote is kept, so nothing is built twice.
+          cp marola-site/default.nix /tmp/pinned.nix
+          git restore marola-site/default.nix
+          git fetch origin main
+          git switch -C "$branch" origin/main
+          cp /tmp/pinned.nix marola-site/default.nix
           git add marola-site/default.nix
           # marola-site's merged pull requests between the two pins (squash merges end in "(#N)").
           gh api "repos/marola-dev/marola-site/compare/$OLD...$NEW" --jq '.commits[] | .commit.message | split("\n")[0]' \
