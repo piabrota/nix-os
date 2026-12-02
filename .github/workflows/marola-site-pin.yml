@@ -33,6 +33,10 @@ concurrency:
 jobs:
   pin:
     runs-on: ubuntu-latest
+    # The 2026-12-02 build stalled and GitHub's default 360-minute limit cancelled it, so a
+    # marola-site merge at 11:44Z (the CEMADEN alerts of 02/12) reached no deploy until a hand-run
+    # pin at 19:47Z. Fail within the hour and let the next dispatch or scheduled run retry.
+    timeout-minutes: 60
     steps:
       - id: app
         uses: actions/create-github-app-token@v3
