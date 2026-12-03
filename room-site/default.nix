@@ -7,12 +7,12 @@
 { buildNpmPackage, fetchFromGitHub, nodejs_22 }:
 buildNpmPackage {
   pname = "piabrota-room";
-  version = "0-unstable-2026-11-30";
+  version = "0-unstable-2026-12-02";
   src = fetchFromGitHub {
     owner = "piabrota";
     repo = "room";
-    rev = "7ac56482710a09bc4b8ee1c46cec1022cb872c42";
-    hash = "sha256-Av+v03YP9mtKbcWm9v3/fSBTDmlyIybFORDicezNP1Q=";
+    rev = "3836cfeb0bd4f443bf1559abe01c5f29db2a30a8";
+    hash = "sha256-nEJZmE3dw81Xy76wL6ZkHHQUXxJuAr8S+xKqzpbp6uw=";
   };
   # The hash of package-lock.json's packages: `nix run nixpkgs#prefetch-npm-deps -- package-lock.json`.
   npmDepsHash = "sha256-/uqbxk0gN7bIosBtSKr8xF6XG4H3TaJf9LGADFd2muQ=";
