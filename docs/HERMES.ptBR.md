@@ -22,8 +22,8 @@ O que existe para o Hermes, e o que esta máquina usa: [`AWESOME-HERMES.ptBR.md`
 |---|---|
 | Modo | Nativo: um serviço systemd no host, com o sandbox do módulo (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`). Não o modo container, que pediria Docker ou Podman. |
 | Host | piabrota2 (KVM 4), a segunda VPS, desde a mudança do piabrota (KVM 1) no [MIGRATION-KVM4.md](MIGRATION-KVM4.md). O `hermes.nix` define o que não depende da máquina e deixa o resto nos padrões do upstream: o pacote `full`, 10 subagentes de cada vez, 128 agentes em cache, sem limite de jobs de cron em paralelo, 4 kernels, mídia de 128 MiB. O `hosts/piabrota2` limita o gateway a `MemoryMax=8G` e `CPUWeight=50`. |
-| Pacote | O padrão do flake, `full`, uns 700 MB a mais (voz, Bedrock, Modal e afins). Ele soma os extras `messaging` (Telegram, Discord, Slack), `mcp` e `ddgs`. O modelo roda no OpenCode Go, cujo relay fala o protocolo da OpenAI, e o SDK `openai` já vem nas dependências base do pacote, então nenhum extra de modelo é preciso. |
-| Modelo | `deepseek-v4.1-flash` pelo provedor `opencode-go`, para a conversa principal, os subagentes e as três tarefas laterais baratas igualmente (veja "Ajustes de execução"), com a assinatura do dono: `OPENCODE_GO_API_KEY` no arquivo de segredos. O plano Go tem janelas de 5 horas, semanais e mensais. |
+| Pacote | O padrão do flake, `full`, uns 700 MB a mais (voz, Bedrock, Modal e afins). Ele soma os extras `messaging` (Telegram, Discord, Slack), `mcp` e `ddgs`. O GPT-6 Luna usa o provedor OpenAI, compatível com o SDK `openai` que já vem nas dependências base do pacote, então nenhum extra de modelo é preciso. |
+| Modelo | `gpt-6-luna` pelo provedor `openai`, com raciocínio baixo (Luna Light), para a conversa principal, os subagentes e as três tarefas auxiliares igualmente (veja "Ajustes de execução"). Configure `OPENAI_API_KEY` no arquivo de segredos da máquina. |
 | Segredos | `/var/lib/hermes-secrets/hermes.env`, escrito à mão na máquina, só root lê. Nunca no repositório nem na store. |
 | Limites | `MemoryMax=8G` (metade de 16 GB) e `CPUWeight=50` (metade da fatia das outras unidades) no gateway, para o sshd e um deploy terem espaço. A unidade do painel tem `MemoryMax=2G` ("O painel web"). |
 | Estado | `/var/lib/hermes` (`HERMES_HOME` é `/var/lib/hermes/.hermes`): a configuração, a memória, as sessões e o `.env`. |
@@ -61,14 +61,13 @@ assinatura. A pesquisa de cada chave no commit fixado está em
 
 | Ajuste | Valor | Por quê |
 |---|---|---|
-| `fallback_providers` (principal e `delegation`) | Beam Free (XHigh), depois Qwen 3.6 Plus | Só modelos do OpenCode Go. Quando o DeepSeek V4.1 Flash falha, o Hermes tenta o Beam Free (nível gratuito, raciocínio XHigh) naquele turno e depois o Qwen 3.6 Plus. Cada mensagem nova começa de novo no GLM. |
-| `model.default` | `deepseek-v4.1-flash` | Um modelo para tudo: planeja, escreve, revisa e decide. É o nível rápido e barato do catálogo do Go, com a mesma janela de 1.000.000 de tokens dos modelos grandes do relay. |
-| `delegation.model`, `auxiliary.title_generation`, `auxiliary.skills_hub`, `auxiliary.goal_judge` | `deepseek-v4.1-flash` | O mesmo modelo também cuida dos subagentes de leitura em paralelo e das três tarefas laterais baratas (títulos, escolha de skill, o juiz do `/goal`). O Hermes não tem roteador por chamada: o modelo decide delegar, e o `hermes/SOUL.md` diz quando. Ele roda sozinho um grep, uma lista ou uma busca, e só delega três ou mais tarefas de leitura, ou a leitura de mais de uns 20 arquivos. A compressão, a aprovação de comandos perigosos e a revisão pós-turno rodam nele também. |
+| `model.default` | `gpt-6-luna` (`openai`) | Um modelo para tudo: planeja, escreve, revisa e decide. O raciocínio baixo seleciona o ajuste Luna Light pedido. |
+| `delegation.model`, `auxiliary.title_generation`, `auxiliary.skills_hub`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai`) | O mesmo modelo cuida dos subagentes de leitura e de três tarefas auxiliares (títulos, escolha de skill e o juiz do `/goal`). O Hermes não tem roteador por chamada: ele decide quando delegar, como diz `hermes/SOUL.md`. A compressão, a aprovação de comandos perigosos e a revisão pós-turno também rodam nele. |
 | `delegation` | até 2 filhos, 50 iterações cada, um nível | Pouca ramificação, para uma vCPU e a cota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, ligado | Um limite por execução e uma parada firme em laços de ferramentas. |
-| `agent.api_max_retries` | 0 | Sem tentativas em erros transitórios do provedor antes de cair para os provedores de fallback, para que um GLM instável passe ao Beam Free na hora, em vez de repetir tentativas. |
+| `agent.api_max_retries` | 0 | Sem tentativas em erros transitórios do provedor. |
 | `goals.max_turns` | 6 (padrão 20) | O `/goal` é o loop Ralph do Hermes: ele continua uma tarefa sozinho até o juiz dizer que acabou. Cada turno pode usar até 60 chamadas ao modelo, então 6 turnos mantêm um objetivo dentro da cota; o `/goal resume` dá mais 6. |
-| `compression.threshold` | 0,40 (padrão 0,50) | O Hermes comprime a conversa quando o prompt chega a essa fração da janela de contexto. O `deepseek-v4.1-flash` tem 1.000.000 de tokens (models.dev, `opencode-go`), então 0,40 são cerca de 400.000 tokens. O Hermes só impõe o piso de 0,75 a janelas abaixo de 512 mil tokens, então um valor menor vale aqui. Cada compressão reescreve uma vez o prefixo do prompt em cache; todo turno seguinte custa menos, porque o contexto é menor. Mude o valor no `hermes.nix`. Uma segunda rede, a higiene de sessão, age em 85 % e não é configurável. O núcleo não zera sessões ociosas; o plugin da comunidade `hermes-session-reset-policy` zera, e ele não está instalado. |
+| `compression.threshold` | 0,40 (padrão 0,50) | O Hermes comprime a conversa quando o prompt chega a essa fração da janela de contexto. O GPT-6 Luna tem 1.050.000 tokens (documentação da API da OpenAI), então 0,40 são cerca de 420.000 tokens. O Hermes só impõe o piso de 0,75 a janelas abaixo de 512 mil tokens, então um valor menor vale aqui. Cada compressão reescreve uma vez o prefixo do prompt em cache; todo turno seguinte custa menos, porque o contexto é menor. Mude o valor no `hermes.nix`. Uma segunda rede, a higiene de sessão, age em 85 % e não é configurável. O núcleo não zera sessões ociosas; o plugin da comunidade `hermes-session-reset-policy` zera, e ele não está instalado. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h no chat (as pessoas pausam), 5 min no cron e nos subagentes. |
 | `mcp.auto_reload_on_config_change` | desligado | Mudar a configuração não recarrega os servidores MCP (o que derrubaria o cache do prompt); só um deploy muda a configuração. |
 | `agent.agent_cache.max_size` | 16 | Menos agentes em cache, para poupar RAM. |
@@ -165,7 +164,7 @@ lê e envia), e está fixado por commit no `hermes.nix`:
 | [inbox](https://github.com/NousResearch/hermes-labs-plugins/tree/main/inbox) (MIT, Nous Research Labs) | plugin | `hermes inbox` (e `--json`): uma lista só de leitura dos jobs do cron que falharam ou estão pausados, dos subagentes parados, dos processos órfãos, do trabalho em andamento e das próximas execuções do cron. Só um comando de CLI: nenhuma ferramenta e nenhum hook no chat. |
 | [telegram-business](https://github.com/NousResearch/hermes-labs-plugins/tree/main/telegram-business) (MIT, Nous Research Labs) | plugin | Escreve rascunhos de resposta aos clientes de uma conta Telegram Business e só envia quando o dono toca em Send; `/biz` no Telegram. Não faz nada até uma conta Business (Telegram Premium) conectar o bot. Os rascunhos vão para o modelo principal. |
 | [workflow-record](https://github.com/NousResearch/hermes-labs-plugins/tree/main/workflow-record) (MIT, Nous Research Labs) | plugin | `hermes record` grava um fluxo no navegador por CDP, e a skill dele deixa o `/learn` transformar a gravação em skill. Aqui não faz nada: a máquina não roda navegador. |
-| [github-copilot](https://github.com/NousResearch/hermes-labs-plugins/tree/main/github-copilot) (MIT, Nous Research Labs) | plugin | O GitHub Copilot como provedor de modelo. Aqui não faz nada: o modelo e os fallbacks só citam o OpenCode Go, e ele só chama o GitHub num perfil que escolheu o Copilot. |
+| [github-copilot](https://github.com/NousResearch/hermes-labs-plugins/tree/main/github-copilot) (MIT, Nous Research Labs) | plugin | O GitHub Copilot como provedor de modelo. Aqui não faz nada: esta configuração não o seleciona, e ele só chama o GitHub num perfil que escolheu o Copilot. |
 | [error-ledger, aux-ledger, approval-ledger, stop-ledger](https://github.com/olric3015/hermes-plugins) (MIT) | plugins | Registros locais, lidos no chat: `/errors` (chamadas de modelo que falharam, por causa), `/aux` (tokens das tarefas laterais do flash), `/approval-log` (quantas vezes cada regra da lista de bloqueio perguntou, e as respostas), `/stop-log` (turnos parados com `/stop` ou `/new`). Só metadados, nenhum texto de prompt, sem rede; cada arquivo é aparado depois de 2 MB. |
 | [progress-squash](https://github.com/pierrenode/hermes-progress-squash) (MIT) | plugin | Reduz a uma linha os redesenhos de uma barra de progresso na saída do terminal antes de o modelo lê-la. Sem rede, sem arquivos. |
 | [public-holidays](https://github.com/Akloenx123/hermes-public-holidays) (MIT) | plugin | Feriados e contas de dias úteis (inclusive do Brasil e dos estados), calculados em código, para os resumos do cron e os prazos. GET em `date.nager.at` com um código de país e um ano, sem chave. |
@@ -267,8 +266,8 @@ ajustar cada camada: [HERMES-OMP.ptBR.md](HERMES-OMP.ptBR.md).
   o backend de memória, o advisor e o navegador estão desligados. O wrapper inicia o omp com
   `choom -n 500`, então o OOM killer do kernel para o omp antes do gateway.
 - **Modelos.** O `deepseek-v4.1-flash` pelo `opencode-go` para o trabalho, para os subagentes (`task`) e
-  para os papéis laterais (`smol`, `commit`, `tiny`, `memory`, `advisor`, `judge`) — o mesmo modelo
-  e o mesmo plano do gateway do Hermes. O nível de raciocínio fica fixo em `high`. Não há fallback,
+  para os papéis laterais (`smol`, `commit`, `tiny`, `memory`, `advisor`, `judge`). O nível de
+  raciocínio fica fixo em `high`. Não há fallback,
   então nenhum papel chega a outro provedor ou a um modelo local.
 - **Prompt.** O wrapper acrescenta o `hermes/omp-append-system.md` ao prompt de sistema do omp:
   diffs pequenos, uma verificação declarada, nenhuma afirmação de "pronto" sem saída, nenhum commit
@@ -307,10 +306,10 @@ ou as skills `pirsig-notes:smart-notes` e `pirsig-videos:video-indexer` precisa 
 Sem o arquivo de segredos, a ativação só avisa (`cannot read environmentFile`) e o gateway sobe sem
 plataforma nenhuma, rodando só as tarefas agendadas. Um deploy nunca falha por isso.
 
-1. Gere a chave do OpenCode Go no seu computador: uma assinatura em
-   [opencode.ai](https://opencode.ai) e depois uma chave de API no console. Guarde também o token
-   do Claude se ele já está no arquivo: o wrapper do omp e as cadeiras do openrig.nix ainda o
-   leem desse mesmo arquivo.
+1. Gere uma chave de API da OpenAI no seu computador. O gateway a lê como `OPENAI_API_KEY`.
+   Guarde também a chave do OpenCode Go: o wrapper do omp e o agente de código dsh ainda a usam.
+   Guarde também o token do Claude se ele já está no arquivo: o wrapper do omp e as cadeiras do
+   openrig.nix ainda o leem.
 2. Crie um bot na plataforma que você quer. No Telegram: fale com o
    [@BotFather](https://t.me/BotFather), `/newbot`, e guarde o token. Seu ID numérico vem do
    [@userinfobot](https://t.me/userinfobot).
@@ -319,6 +318,7 @@ plataforma nenhuma, rodando só as tarefas agendadas. Um deploy nunca falha por 
    ```console
    ssh h0ffmann@hermes.piabrota.art
    sudo install -m 600 /dev/stdin /var/lib/hermes-secrets/hermes.env
+   OPENAI_API_KEY=...
    OPENCODE_GO_API_KEY=...
    CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-...   # só as cadeiras de Claude Code do OpenRig o leem
    TELEGRAM_BOT_TOKEN=123456:ABC...

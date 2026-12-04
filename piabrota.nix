@@ -8,7 +8,10 @@
   users.users.h0ffmann = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" ];
-    openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKO55zOVJexFNARzsHqvJ3bHZFKp/MEetAxksejx/wap hoffmann@poli.ufrj.br" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKO55zOVJexFNARzsHqvJ3bHZFKp/MEetAxksejx/wap hoffmann@poli.ufrj.br"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAUpBI48jVxwOhtcaRaUfwsvBouYmuEy/vNSpiTQ//9L hoffmann@poli.ufrj.br"
+    ];
   };
 
   security.sudo.wheelNeedsPassword = false;
