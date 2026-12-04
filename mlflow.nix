@@ -58,6 +58,43 @@ in
       }];
     };
 
+    systemd.services.marola-wave-sync = lib.mkIf config.piabrota.marolaSite.enable {
+      description = "Register and publish Marola wave forecasts";
+      requires = [ "mlflow.service" ];
+      after = [ "mlflow.service" "network-online.target" ];
+      wants = [ "network-online.target" ];
+      path = [ pkgs.git ];
+      environment.GIT_TERMINAL_PROMPT = "0";
+      serviceConfig = {
+        Type = "oneshot";
+        User = "marola";
+        Group = "marola";
+        StateDirectory = "marola-wave-sync";
+        StateDirectoryMode = "0700";
+        UMask = "0022";
+        ExecStart = lib.concatStringsSep " " [
+          "${config.piabrota.marolaSite.package}/bin/marola-tools wave-sync"
+          "https://github.com/marola-dev/marola-site.git"
+          "http://127.0.0.1:5000"
+          "/var/lib/marola-waves /var/lib/marola-wave-sync marola-wave"
+        ];
+        TimeoutStartSec = "5min";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ReadWritePaths = [ "/var/lib/marola-waves" ];
+      };
+    };
+    systemd.timers.marola-wave-sync = lib.mkIf config.piabrota.marolaSite.enable {
+      description = "Check for new Marola wave forecasts";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "90s";
+        OnUnitInactiveSec = "5min";
+      };
+    };
+
     systemd.services.mlflow = {
       description = "MLflow experiment tracking";
       wantedBy = [ "multi-user.target" ];
