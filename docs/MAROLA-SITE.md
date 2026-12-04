@@ -17,9 +17,48 @@ contract: read it before you change one.
 | `marola-boards-build.timer` | Four times a day (01:01, 07:01, 13:01 and 19:01 America/Sao_Paulo; the first run of a day is at 01:01 local, so the board's `today` is right after midnight), when `boards.build.enable` is set (on at piabrota2): runs the app image that the pinned marola-site commit names in `marola-image` with podman, `--site` over its `site/areas.json`, as marola-site's `site.yml` does, and puts each area it built into `/var/lib/marola-boards`. An area it did not build keeps its old boards. The beach lists stay in `/var/lib/marola-boards-build/site/beaches`; the committed lists in the pinned site's `site/beaches` are copied there before each build, so a new area ships its list with the pin and Overpass is asked only for an area with none. piabrota2 is in Brazil (LACNIC: `BR`), which INEA and INEMA require. Use it or the mirror, not both. |
 | `marola-tiles` | The base map's tiles file, `/var/lib/marola/tiles/marola.pmtiles` (`MAROLA_TILES`, about 216 MB; marola-site's docs/5-hosting.md, "The base map"). Cut on the box by marola-site's own `scripts/basemap_extract.sh` (pmtiles, tile-join, node) from the Protomaps build its `site/basemap.version` pins, for the areas of its `site/areas.json`; written beside the live file, then renamed. `/var/lib/marola/tiles/.stamp` holds a hash of the pin and the areas: a run that finds the same stamp does nothing. `marola-tiles-kick` starts it (without waiting) on the first deploy and on every deploy that changes the pin or the areas. Protomaps keeps about a week of daily builds: a pin older than that fails here, the old file stays, and marola-site moves its pin. Without the file the map page shows its beach list and "the map did not load". |
 | `marola-boards-build-kick` | Starts `marola-boards-build` (without waiting for it) on the first deploy with the build on and on every deploy that moves `boards.build.image` or `site/areas.json`, so a new image or a new area builds at once instead of at the next timer run. |
+| `marola-wave-sync.timer` | Every five minutes on piabrota2. Once the site pin includes `waveSupabase`, reads forecasts from Supabase, registers them in MLflow, then publishes to `/var/lib/marola-waves` for nginx. Older pins use the Git publisher. |
 | `marola-boards.yml` (GitHub Actions) | Every 6 hours, from outside: `piabrota marola-boards-check` (`scala/scripts/MarolaBoardsCheck.scala`) reads each area's `latest.json` and fails when one is older than 12 hours, so two failed builds in a row mail the owner. The build stays on the box: INEA and INEMA refuse GitHub's US runners. |
 | `marola-backup.timer` | Daily: `marola.db` (SQLite's `.backup`), `csrf.key` and `studies/` into `/var/backups/marola`; database copies older than 14 days are deleted. Same disk: copy it off the box if the studies matter. |
 | nginx | `domain` and each name in `aliases` (the same site, a vhost and a certificate each) over HTTPS, HSTS, 1 MB bodies except 21 MB on `/submit`, `/en/submit` and `/api/v1/studies` (not buffered); `X-Forwarded-For` replaced with `$remote_addr`. Each name in `redirects` answers 301 to `domain`. |
+
+## Supabase wave forecasts
+
+Follow the [site's archive setup runbook](https://github.com/marola-dev/marola-site/blob/main/docs/3-development.md#set-up-the-supabase-archive)
+to initialize the private archive and seed the currently served regional
+cycle. GitHub Actions on piabrota3 imports completed global forecasts using
+a separate writer credential.
+
+Before deploying the pin with `waveSupabase`, install a root-owned, mode
+`0600` libpq service file at `/etc/marola/wave-pg-service.conf`. Its
+`[marola-wave]` entry uses the read-only role and verifies the Supabase TLS
+hostname. systemd supplies the file to the publisher at runtime. If the
+file is absent, systemd skips the publisher and leaves the last served
+forecast on disk.
+
+After deployment, run these on piabrota2 to check the publication path.
+
+```sh
+systemctl list-timers --all marola-wave-sync.timer
+sudo systemctl start marola-wave-sync.service
+sudo journalctl -u marola-wave-sync.service -n 30 --no-pager
+curl -fsS https://marola.dev/waves/global/latest.json
+```
+
+In Supabase SQL Editor, check the private archive.
+
+```sql
+SELECT feed, run_init, count(*) AS field_steps
+FROM marola_wave.marola_wave_steps
+GROUP BY feed, run_init
+ORDER BY run_init DESC;
+```
+
+Use the MLflow experiment `marola-wave` to check the finished run named
+`<run_init>/ww3-gpu/global-1deg` and inspect its grid index and forecast steps.
+The publisher registers these artifacts before replacing the served manifest.
+Supabase manages archive backups according to the project's plan. MLflow
+metadata and artifacts remain on piabrota2 and use a separate backup path.
 
 ## DNS
 
