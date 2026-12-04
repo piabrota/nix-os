@@ -139,6 +139,41 @@ nesta máquina. A postura de permissão dele não tem meio-termo: `builtin:auto`
 **Nesta máquina.** Não instalado. Não existe rota da assinatura do Claude para o Codex: o seat
 precisaria de um login próprio da OpenAI, que o dono não deu.
 
+### Viabilidade para a rig de port do wave forecaster
+
+Os dois seats de `wave-forecaster-dev` podem usar `runtime: codex` e `model: gpt-6-luna`.
+O [adaptador do OpenRig 0.7.26][codex-adapter] passa o modelo ao Codex com `-m` e aceita
+`CODEX_HOME` no nível da rig. A rig de integração tem configuração omp própria e usa uma
+chave de API do OpenCode Go. Remover as chaves dos provedores de todo o serviço também
+afetaria outras rigs.
+
+Um teste local com o Codex CLI 0.173.0-alpha.4.1 retornou `LUNA_OK` sem
+`OPENAI_API_KEY`, `CODEX_API_KEY` e `OPENAI_ACCESS_TOKEN`, com
+`forced_login_method = "chatgpt"` e `codex exec --model gpt-6-luna`. O resultado confirma
+o acesso ao modelo para a conta ChatGPT testada. O seat do OpenRig e o piabrota2 ainda
+precisam de teste.
+
+1. Fixe uma versão do Codex CLI com suporte a Luna no serviço OpenRig e no perfil de
+   pacotes do usuário `openrig`. Compare os closures do sistema piabrota2 antes do deploy.
+2. Defina o `CODEX_HOME` da rig de port em um diretório privado e persistente dentro de
+   `/var/lib/openrig`. Nesse diretório, configure `cli_auth_credentials_store = "file"` e
+   `forced_login_method = "chatgpt"`. Como `openrig`, o operador conclui
+   `codex login --device-auth` com uma conta ChatGPT que tenha acesso ao Luna. Mantenha
+   o cache OAuth fora do Git e do Nix store. Deixe as chaves de API da OpenAI fora do ambiente dos seats.
+3. Valide e gere o plano de uma rig de teste. Confira se os dois seats concluem um turno com
+   Luna sob `openrig.service`, recebem as instruções de suas funções e executam as verificações
+   previstas. As regras de bloqueio gerenciadas são específicas do Claude. Verifique as
+   restrições equivalentes com as opções de sandbox e aprovação do Codex antes de habilitar
+   o trabalho sem supervisão.
+4. Pause o keeper durante a troca. Ele prefere `rig up --existing`, que pode restaurar o
+   runtime antigo do snapshot. Depois de salvar o trabalho em andamento, arquive a rig antiga,
+   importe a spec validada e confira se o keeper reinicia a rig com Codex antes de voltar
+   ao trabalho sem supervisão.
+
+[codex-adapter]: https://github.com/mvschwarz/openrig/blob/v0.7.26/packages/daemon/src/adapters/codex-runtime-adapter.ts
+[Login com ChatGPT e armazenamento de credenciais](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) ·
+[IDs de modelos no Codex](https://learn.chatgpt.com/docs/models)
+
 ## `pi`
 
 **O que é.** O agente de código Pi, "a minimal, extensible agent harness" (pi.dev), iniciado como

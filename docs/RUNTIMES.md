@@ -136,6 +136,38 @@ lives in `CODEX_HOME` (default `~/.codex`).
 **On this box.** Not installed. No Codex route for the Claude subscription exists: the seat would
 need its own OpenAI login, which the owner has not given.
 
+### Feasibility for the wave forecaster port rig
+
+Both seats in `wave-forecaster-dev` can target `runtime: codex` and `model: gpt-6-luna`.
+The pinned [OpenRig 0.7.26 adapter][codex-adapter] passes the model to Codex with `-m` and
+supports a rig-level `CODEX_HOME`. The integration rig has a separate omp configuration and
+uses an OpenCode Go API key. Removing provider keys from the whole service would also affect
+other rigs.
+
+A local smoke test on Codex CLI 0.173.0-alpha.4.1 returned `LUNA_OK` with
+`OPENAI_API_KEY`, `CODEX_API_KEY` and `OPENAI_ACCESS_TOKEN` unset, with
+`forced_login_method = "chatgpt"` and `codex exec --model gpt-6-luna`. This proves model
+access for the tested ChatGPT account. The OpenRig seat and piabrota2 are still untested.
+
+1. Pin a Codex CLI with Luna support in both the OpenRig service and the `openrig` user's
+   package profile. Compare the piabrota2 system closures before deploying.
+2. Set the port rig's `CODEX_HOME` to a private, persistent directory under `/var/lib/openrig`.
+   In that home use `cli_auth_credentials_store = "file"` and
+   `forced_login_method = "chatgpt"`. As `openrig`, an operator completes
+   `codex login --device-auth` with a ChatGPT account that has Luna access. Keep the OAuth
+   cache out of Git and the Nix store. Leave OpenAI API keys out of the seat environment.
+3. Validate and plan a trial rig. Check that both seats complete a Luna turn under
+   `openrig.service`, receive their role guidance, and run their expected checks. The current
+   Claude managed deny rules are Claude-specific. Verify equivalent restrictions with the
+   chosen Codex sandbox and approval settings before enabling unattended work.
+4. Pause the keeper for the cutover. It prefers `rig up --existing`, which can restore the
+   old runtime from its snapshot. Once current work is saved, archive the old rig, import the
+   validated spec, then verify a keeper restart uses Codex before returning to unattended work.
+
+[codex-adapter]: https://github.com/mvschwarz/openrig/blob/v0.7.26/packages/daemon/src/adapters/codex-runtime-adapter.ts
+[ChatGPT sign-in and credential storage](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) ·
+[Codex model IDs](https://learn.chatgpt.com/docs/models)
+
 ## `pi`
 
 **What.** The Pi coding agent, "a minimal, extensible agent harness" (pi.dev), started as
