@@ -61,13 +61,14 @@ assinatura. A pesquisa de cada chave no commit fixado está em
 
 | Ajuste | Valor | Por quê |
 |---|---|---|
+| `fallback_providers` (principal e `delegation`) | Muse Spark 1.3 Contributor, depois Qwen 3.6 Plus | Alternativas pelo OpenCode Go. O antigo modelo Beam Free foi descontinuado. |
 | `model.default` | `gpt-6-luna` (`openai`) | Um modelo para tudo: planeja, escreve, revisa e decide. O raciocínio baixo seleciona o ajuste Luna Light pedido. |
 | `delegation.model`, `auxiliary.title_generation`, `auxiliary.skills_hub`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai`) | O mesmo modelo cuida dos subagentes de leitura e de três tarefas auxiliares (títulos, escolha de skill e o juiz do `/goal`). O Hermes não tem roteador por chamada: ele decide quando delegar, como diz `hermes/SOUL.md`. A compressão, a aprovação de comandos perigosos e a revisão pós-turno também rodam nele. |
 | `delegation` | até 2 filhos, 50 iterações cada, um nível | Pouca ramificação, para uma vCPU e a cota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, ligado | Um limite por execução e uma parada firme em laços de ferramentas. |
 | `agent.api_max_retries` | 0 | Sem tentativas em erros transitórios do provedor. |
 | `goals.max_turns` | 6 (padrão 20) | O `/goal` é o loop Ralph do Hermes: ele continua uma tarefa sozinho até o juiz dizer que acabou. Cada turno pode usar até 60 chamadas ao modelo, então 6 turnos mantêm um objetivo dentro da cota; o `/goal resume` dá mais 6. |
-| `compression.threshold` | 0,40 (padrão 0,50) | O Hermes comprime a conversa quando o prompt chega a essa fração da janela de contexto. O GPT-6 Luna tem 1.050.000 tokens (documentação da API da OpenAI), então 0,40 são cerca de 420.000 tokens. O Hermes só impõe o piso de 0,75 a janelas abaixo de 512 mil tokens, então um valor menor vale aqui. Cada compressão reescreve uma vez o prefixo do prompt em cache; todo turno seguinte custa menos, porque o contexto é menor. Mude o valor no `hermes.nix`. Uma segunda rede, a higiene de sessão, age em 85 % e não é configurável. O núcleo não zera sessões ociosas; o plugin da comunidade `hermes-session-reset-policy` zera, e ele não está instalado. |
+| `compression.threshold`, `compression.threshold_tokens` | 0,10, 30.000 | Comprima no menor valor entre 10% da janela de contexto e 30.000 tokens. Esse limite mantém uma conversa longa abaixo do limite observado de 60.000 TPM antes da próxima chamada. A compressão reduz o contexto antigo, mas não garante que toda chamada fique abaixo do limite quando mensagens recentes ou saídas de ferramentas, sozinhas, passam de 30.000 tokens. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h no chat (as pessoas pausam), 5 min no cron e nos subagentes. |
 | `mcp.auto_reload_on_config_change` | desligado | Mudar a configuração não recarrega os servidores MCP (o que derrubaria o cache do prompt); só um deploy muda a configuração. |
 | `agent.agent_cache.max_size` | 16 | Menos agentes em cache, para poupar RAM. |

@@ -372,12 +372,23 @@ in
         model = "gpt-6-luna";
       };
     };
-    # Compress the conversation at 40 % of the context window, not 50 %. GPT-6 Luna has
-    # 1,050,000 tokens (OpenAI API docs), so this is about 420,000 tokens. Hermes floors
-    # the ratio at 0.75 only for windows under 512K, so 0.40 holds here. Trade-off: each
-    # compression rewrites the cached prompt prefix once, and every later turn is cheaper because
-    # the context is smaller.
-    settings.compression.threshold = 0.40;
+    # Keep requests below the OpenAI organization’s 60K tokens/minute limit observed in chat.
+    # Compact at 30K tokens even though GPT-6 Luna's context window is much larger; this also
+    # bounds the size of the next request after a long session. The lower ratio adds a second cap.
+    settings.compression.threshold = 0.10;
+    settings.compression.threshold_tokens = 30000;
+    # OpenCode Go's catalog removed beam-free. Use its current contributor model as the first
+    # fallback and retain Qwen as the second. The same chain is applied to delegated tasks below.
+    settings.fallback_providers = [
+      {
+        provider = "opencode-go";
+        model = "muse-spark-1.3-contributor";
+      }
+      {
+        provider = "opencode-go";
+        model = "qwen3.6-plus";
+      }
+    ];
     # /goal continues a task on its own until the judge says done. The default budget is 20 turns,
     # each up to agent.max_turns (60) model calls; 6 keeps one goal within the Go plan's windows.
     # `/goal resume` continues for 6 more.
@@ -386,7 +397,17 @@ in
       provider = "openai";
       model = "gpt-6-luna";
       reasoning_effort = "low";
-      # Shallow fan-out, for the Go plan's windows. How many children run at once depends on
+      fallback_providers = [
+        {
+          provider = "opencode-go";
+          model = "muse-spark-1.3-contributor";
+        }
+        {
+          provider = "opencode-go";
+          model = "qwen3.6-plus";
+        }
+      ];
+      # Shallow fan-out, for API quota and a small host. How many children run at once depends on
       # the machine: upstream's 10 on piabrota2.
       max_iterations = 50;
       max_spawn_depth = 1;

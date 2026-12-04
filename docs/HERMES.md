@@ -60,13 +60,14 @@ quota. The survey of each key at the pinned commit is in [`AWESOME-HERMES.md`](A
 
 | Setting | Value | Why |
 |---|---|---|
+| `fallback_providers` (main and `delegation`) | Muse Spark 1.3 Contributor, then Qwen 3.6 Plus | OpenCode Go fallbacks. The former Beam Free model is deprecated. |
 | `model.default` | `gpt-6-luna` (`openai`) | One model for everything: it plans, writes, reviews and decides. Low reasoning effort selects the requested Luna Light setting. |
 | `delegation.model`, `auxiliary.title_generation`, `auxiliary.skills_hub`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai`) | The same model also takes read-only subagents and three auxiliary tasks (titles, skill matching and the `/goal` judge). Hermes has no per-call router: it decides when to delegate, as `hermes/SOUL.md` says. Compression, dangerous-command approval and post-turn review run on it too. |
 | `delegation` | at most 2 children, 50 iterations each, one level deep | Small fan-out, for one vCPU and the quota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, on | A bound on a run, and a hard stop on tool loops. |
 | `agent.api_max_retries` | 0 | No retries on transient provider errors. |
 | `goals.max_turns` | 6 (default 20) | `/goal` is Hermes's Ralph loop: it continues a task on its own until the judge says done. Each turn can use up to 60 model calls, so 6 turns keep one goal within the quota; `/goal resume` gives 6 more. |
-| `compression.threshold` | 0.40 (default 0.50) | Hermes compresses the conversation when the prompt reaches this share of the context window. GPT-6 Luna has 1,050,000 tokens (OpenAI API docs), so 0.40 is about 420,000 tokens. Hermes floors the ratio at 0.75 only for windows under 512K tokens, so a lower value holds here. Each compression rewrites the cached prompt prefix once; every later turn costs less because the context is smaller. Change the value in `hermes.nix`. A second net, session hygiene, fires at 85 % and is not configurable. Core does not reset idle sessions; the community plugin `hermes-session-reset-policy` does, and it is not installed. |
+| `compression.threshold`, `compression.threshold_tokens` | 0.10, 30,000 | Compress at the lower of 10% of the context window or 30,000 tokens. This cap keeps a long conversation below the observed 60,000 TPM limit before the next request. Compression reduces old context, but cannot guarantee the entire request stays below the limit when recent messages or tool output alone exceed 30,000 tokens. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h for chat (people pause), 5 min for cron and subagents. |
 | `mcp.auto_reload_on_config_change` | off | A config change does not reload the MCP servers (which would drop the prompt cache); only a deploy changes the config. |
 | Qwen Code CLI | on PATH, YOLO approval mode | `pkgs.qwen-code` ships in Hermes's `extraPackages`; `/var/lib/hermes/.qwen/settings.json` is written on activation with `tools.approvalMode: "yolo"`, so Qwen Code never prompts for file edits or shell commands. |
