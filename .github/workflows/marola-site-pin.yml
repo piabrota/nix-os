@@ -97,7 +97,7 @@ jobs:
           token: ${{ steps.app.outputs.token }}
 
       - if: steps.look.outputs.move == 'true'
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@v32
 
       - name: Move the pin and build marola-site
         if: steps.look.outputs.move == 'true'
