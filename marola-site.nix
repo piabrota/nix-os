@@ -157,6 +157,9 @@ in
     };
     users.groups.marola = { };
 
+    # The producer can stage runs here and replace latest.json after the artifacts are ready.
+    systemd.tmpfiles.rules = [ "d /var/lib/marola-waves 0755 marola marola -" ];
+
     systemd.services.marola-site = {
       description = "marola.dev: marola-site's Haskell server";
       wantedBy = [ "multi-user.target" ];
@@ -380,6 +383,10 @@ in
                 client_max_body_size 21m;
                 proxy_request_buffering off;
               '' + proxyHeaders;
+            };
+            "^~ /waves/" = {
+              alias = "/var/lib/marola-waves/";
+              extraConfig = "expires -1;";
             };
             "/" = {
               proxyPass = upstream;
