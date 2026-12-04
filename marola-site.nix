@@ -158,7 +158,11 @@ in
     users.groups.marola = { };
 
     # The producer can stage runs here and replace latest.json after the artifacts are ready.
-    systemd.tmpfiles.rules = [ "d /var/lib/marola-waves 0755 marola marola -" ];
+    systemd.tmpfiles.rules = [
+      "d /var/lib/marola-waves 0755 marola marola -"
+      # The publisher must rename within one writable mount under ProtectSystem=strict.
+      "d /var/lib/marola-waves/.sync-private 0700 marola marola -"
+    ];
 
     systemd.services.marola-site = {
       description = "marola.dev: marola-site's Haskell server";
@@ -383,6 +387,9 @@ in
                 client_max_body_size 21m;
                 proxy_request_buffering off;
               '' + proxyHeaders;
+            };
+            "^~ /waves/.sync-private" = {
+              return = "404";
             };
             "^~ /waves/" = {
               alias = "/var/lib/marola-waves/";

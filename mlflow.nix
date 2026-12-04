@@ -69,14 +69,12 @@ in
         Type = "oneshot";
         User = "marola";
         Group = "marola";
-        StateDirectory = "marola-wave-sync";
-        StateDirectoryMode = "0700";
         UMask = "0022";
         ExecStart = lib.concatStringsSep " " [
           "${config.piabrota.marolaSite.package}/bin/marola-tools wave-sync"
           "https://github.com/marola-dev/marola-site.git"
           "http://127.0.0.1:5000"
-          "/var/lib/marola-waves /var/lib/marola-wave-sync marola-wave"
+          "/var/lib/marola-waves /var/lib/marola-waves/.sync-private marola-wave"
         ];
         TimeoutStartSec = "5min";
         NoNewPrivileges = true;
