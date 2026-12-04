@@ -11,8 +11,9 @@ let
     hash = "sha256-4cKO1MSFV8xSx2bxfxylgmdT3fJB1D8w+ZxF9+prPOA=";
   };
   trackingPython = pkgs.python3.override {
-    packageOverrides = _: prev: {
+    packageOverrides = final: prev: {
       mlflow = prev.mlflow.overridePythonAttrs (old: {
+        dependencies = old.dependencies ++ [ final.psycopg2 ];
         postInstall = (old.postInstall or "") + ''
           ${lib.getExe pkgs.unzip} -qo ${mlflowWheel} 'mlflow/server/js/build/*' -d "$out/${pkgs.python3.sitePackages}"
           test -s "$out/${pkgs.python3.sitePackages}/mlflow/server/js/build/index.html"
@@ -29,7 +30,7 @@ let
       });
     };
   };
-  python = trackingPython.withPackages (ps: [ ps.mlflow ps.psycopg2 ]);
+  mlflow = trackingPython.pkgs.mlflow;
 in
 {
   options.piabrota.mlflow.enable = lib.mkEnableOption "MLflow experiment tracking";
@@ -63,7 +64,11 @@ in
       requires = [ "postgresql.service" ];
       after = [ "postgresql.service" ];
       # The runner executes forecasts; MLflow only records their metadata and artifacts.
-      environment.MLFLOW_SERVER_ENABLE_JOB_EXECUTION = "false";
+      environment = {
+        MLFLOW_SERVER_ENABLE_JOB_EXECUTION = "false";
+        # The CLI starts Uvicorn with a fresh Python process.
+        PYTHONPATH = trackingPython.pkgs.makePythonPath [ mlflow ];
+      };
       serviceConfig = {
         User = "mlflow";
         Group = "mlflow";
@@ -72,7 +77,7 @@ in
         WorkingDirectory = "/var/lib/mlflow";
         UMask = "0077";
         ExecStart = lib.concatStringsSep " " [
-          "${python}/bin/mlflow server"
+          "${lib.getExe mlflow} server"
           "--host 127.0.0.1 --port 5000 --workers 1"
           "--backend-store-uri postgresql+psycopg2:///mlflow?host=/run/postgresql"
           "--serve-artifacts --artifacts-destination /var/lib/mlflow/artifacts"
