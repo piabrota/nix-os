@@ -49,8 +49,8 @@ let
   # when the owner taps Send. Inert until a Business account (Telegram Premium) connects the bot.
   # workflow-record: `hermes record` records a browser workflow over CDP for /learn. Inert here:
   # the box runs no browser.
-  # github-copilot: Copilot as a model provider. Inert: settings.model and the fallbacks name
-  # OpenCode Go only, and it calls GitHub only for a profile that chose Copilot.
+  # github-copilot: Copilot as a model provider. Inert: this configuration does not select it,
+  # and it calls GitHub only for a profile that chose Copilot.
   labsPlugins = rev: hash: pkgs.fetchFromGitHub {
     owner = "NousResearch";
     repo = "hermes-labs-plugins";
@@ -345,61 +345,35 @@ in
     # The extras every host uses, added to the package's own: the chat platforms (Telegram,
     # Discord, Slack), mcp, the MCP client, without which mcpServers below do nothing, and ddgs,
     # DuckDuckGo search with no key (since v0.23.0 a web search provider that Hermes picks when no
-    # other web key is set, no longer an optional skill). The model is on OpenCode Go, whose relay
-    # speaks the OpenAI wire: the openai SDK is already in the package's base dependencies, so no
-    # model extra is needed.
+    # other web key is set, no longer an optional skill). OpenAI is already supported by the
+    # package's base dependencies, so no model extra is needed.
     extraDependencyGroups = [ "messaging" "mcp" "ddgs" ];
-    # OpenCode Go through the owner's subscription: OPENCODE_GO_API_KEY in the env file below.
-    # Never a key here: settings land in the store. The Go plan is a subscription with 5-hour,
-    # weekly and monthly windows; its catalog (models_catalog_static.py at the pinned commit)
-    # holds GLM, Kimi, MiniMax, DeepSeek, Qwen, gpt-5.6-luna and grok-4.5.
+    # GPT-6 Luna through the OpenAI API: OPENAI_API_KEY in the env file below. Never a key here:
+    # settings land in the store.
     settings.model = {
-      provider = "opencode-go";
-      default = "deepseek-v4.1-flash";
+      provider = "openai";
+      default = "gpt-6-luna";
     };
-    # One model everywhere: deepseek-v4.1-flash plans, writes, reviews, decides, and also takes the
-    # subagents (delegate_task: read-only fan-out) and three cheap side tasks (session titles,
-    # skill matching, the /goal judge). It is the Go catalog's cheap fast tier, with the same
-    # 1,000,000-token window as the big models on the relay. Compression, the dangerous-command
-    # approval and the post-turn review run on it too. Hermes has no per-call router: it chooses
-    # to delegate, so SOUL.md tells it when to.
-    # Beam Free (XHigh) as the backover: when DeepSeek V4.1 Flash fails (rate limits, server
-    # errors, auth failures, connection drops), Hermes switches to Beam Free with its xhigh
-    # reasoning level for that turn, then retries DeepSeek on the next message. Beam Free is the
-    # free tier on the same OpenCode Go relay, so no new key is needed (OPENCODE_GO_API_KEY
-    # covers both). The fallback is turn-scoped: each new message starts with DeepSeek again.
-    settings.fallback_providers = [
-      {
-        provider = "opencode-go";
-        model = "beam-free";
-      }
-      {
-        provider = "opencode-go";
-        model = "qwen3.6-plus";
-      }
-    ];
-    # XHigh reasoning for the fallback model: DeepSeek runs at its default effort, Beam Free at
-    # its maximum. The per-model override beats the global default (medium) for this model.
-    settings.agent.reasoning_overrides = {
-      "beam-free" = "xhigh";
-    };
+    # Luna Light means low reasoning effort. Apply it to the gateway and the calls Hermes makes
+    # on its behalf, including read-only delegation and auxiliary tasks.
+    settings.agent.reasoning_effort = "low";
     settings.auxiliary = {
       title_generation = {
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "openai";
+        model = "gpt-6-luna";
       };
       skills_hub = {
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "openai";
+        model = "gpt-6-luna";
       };
       # The judge of /goal (Hermes's Ralph loop): one short verdict after each turn.
       goal_judge = {
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "openai";
+        model = "gpt-6-luna";
       };
     };
-    # Compress the conversation at 40 % of the context window, not 50 %. deepseek-v4.1-flash has
-    # 1,000,000 tokens (models.dev, opencode-go), so this is about 400,000 tokens. Hermes floors
+    # Compress the conversation at 40 % of the context window, not 50 %. GPT-6 Luna has
+    # 1,050,000 tokens (OpenAI API docs), so this is about 420,000 tokens. Hermes floors
     # the ratio at 0.75 only for windows under 512K, so 0.40 holds here. Trade-off: each
     # compression rewrites the cached prompt prefix once, and every later turn is cheaper because
     # the context is smaller.
@@ -409,18 +383,9 @@ in
     # `/goal resume` continues for 6 more.
     settings.goals.max_turns = 6;
     settings.delegation = {
-      provider = "opencode-go";
-      model = "deepseek-v4.1-flash";
-      fallback_providers = [
-        {
-          provider = "opencode-go";
-          model = "beam-free";
-        }
-        {
-          provider = "opencode-go";
-          model = "qwen3.6-plus";
-        }
-      ];
+      provider = "openai";
+      model = "gpt-6-luna";
+      reasoning_effort = "low";
       # Shallow fan-out, for the Go plan's windows. How many children run at once depends on
       # the machine: upstream's 10 on piabrota2.
       max_iterations = 50;
@@ -511,7 +476,7 @@ in
     # rig (OpenRig's CLI, for the hermes-rig skill) is added by openrig.nix.
     # manim renders animations for the hermes-manim skill (hermes/skills/hermes-manim), and
     # manim-smoke renders its smoke scene.
-    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun dshWrapped dshStream dshRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: OPENCODE_GO_API_KEY, the Claude token that the omp
+    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun dshWrapped dshStream dshRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: OPENAI_API_KEY, OPENCODE_GO_API_KEY, the Claude token that the omp
     # wrapper and openrig.nix copy from this same file (CLAUDE_CODE_OAUTH_TOKEN, still there for
     # omp and the rig seats), and a platform's token and allowed users (docs/HERMES.md). Activation
     # copies it into /var/lib/hermes/.hermes/.env; without it Hermes warns and the gateway starts
