@@ -60,14 +60,14 @@ quota. The survey of each key at the pinned commit is in [`AWESOME-HERMES.md`](A
 
 | Setting | Value | Why |
 |---|---|---|
-| `fallback_providers` (main and `delegation`) | Muse Spark 1.3 Contributor, then Qwen 3.6 Plus | OpenCode Go fallbacks. The former Beam Free model is deprecated. |
+| `fallback_providers` (main and `delegation`) | Muse Spark 1.3 Contributor | The OpenCode Go fallback requires available subscription quota. |
 | `model.default` | `gpt-6-luna` (`openai`) | One model for everything: it plans, writes, reviews and decides. Low reasoning effort selects the requested Luna Light setting. |
 | `delegation.model`, `auxiliary.title_generation`, `auxiliary.skills_hub`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai`) | The same model also takes read-only subagents and three auxiliary tasks (titles, skill matching and the `/goal` judge). Hermes has no per-call router: it decides when to delegate, as `hermes/SOUL.md` says. Compression, dangerous-command approval and post-turn review run on it too. |
 | `delegation` | at most 2 children, 50 iterations each, one level deep | Small fan-out, for one vCPU and the quota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, on | A bound on a run, and a hard stop on tool loops. |
-| `agent.api_max_retries` | 0 | No retries on transient provider errors. |
+| `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Allow one retry. Hermes can stay on Luna when the provider reports a reset in less than 30 seconds. |
 | `goals.max_turns` | 6 (default 20) | `/goal` is Hermes's Ralph loop: it continues a task on its own until the judge says done. Each turn can use up to 60 model calls, so 6 turns keep one goal within the quota; `/goal resume` gives 6 more. |
-| `compression.threshold`, `compression.threshold_tokens` | 0.10, 30,000 | Compress at the lower of 10% of the context window or 30,000 tokens. This cap keeps a long conversation below the observed 60,000 TPM limit before the next request. Compression reduces old context, but cannot guarantee the entire request stays below the limit when recent messages or tool output alone exceed 30,000 tokens. |
+| `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0.10, 16,000, 6 | Trigger compaction earlier and protect fewer recent messages so old tool output takes less space. The trigger does not cap the final API request or cumulative TPM. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h for chat (people pause), 5 min for cron and subagents. |
 | `mcp.auto_reload_on_config_change` | off | A config change does not reload the MCP servers (which would drop the prompt cache); only a deploy changes the config. |
 | Qwen Code CLI | on PATH, YOLO approval mode | `pkgs.qwen-code` ships in Hermes's `extraPackages`; `/var/lib/hermes/.qwen/settings.json` is written on activation with `tools.approvalMode: "yolo"`, so Qwen Code never prompts for file edits or shell commands. |

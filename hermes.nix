@@ -372,21 +372,19 @@ in
         model = "gpt-6-luna";
       };
     };
-    # Keep requests below the OpenAI organization’s 60K tokens/minute limit observed in chat.
-    # Compact at 30K tokens even though GPT-6 Luna's context window is much larger; this also
-    # bounds the size of the next request after a long session. The lower ratio adds a second cap.
-    settings.compression.threshold = 0.10;
-    settings.compression.threshold_tokens = 30000;
-    # OpenCode Go's catalog removed beam-free. Use its current contributor model as the first
-    # fallback and retain Qwen as the second. The same chain is applied to delegated tasks below.
+    # Leave room for tool output and repeated calls against the shared Luna quota.
+    settings.compression = {
+      threshold = 0.10;
+      threshold_tokens = 16000;
+      protect_last_n = 6;
+    };
+    # Give Luna one retry when the provider reports a short reset. Longer resets still fail over.
+    settings.fallback.min_switch_reset_seconds = 30;
+    # Both Go models draw from the same subscription quota. Keep one configured fallback.
     settings.fallback_providers = [
       {
         provider = "opencode-go";
         model = "muse-spark-1.3-contributor";
-      }
-      {
-        provider = "opencode-go";
-        model = "qwen3.6-plus";
       }
     ];
     # /goal continues a task on its own until the judge says done. The default budget is 20 turns,
@@ -401,10 +399,6 @@ in
         {
           provider = "opencode-go";
           model = "muse-spark-1.3-contributor";
-        }
-        {
-          provider = "opencode-go";
-          model = "qwen3.6-plus";
         }
       ];
       # Shallow fan-out, for API quota and a small host. How many children run at once depends on
@@ -440,10 +434,7 @@ in
     # update checks or shared metrics (Nix owns updates; nothing goes to Nous). The machine's
     # limits (memory, CPU, parallel work) are per host.
     settings.agent.max_turns = 60;
-    # Fail over to the fallback providers on the first transient error instead of retrying DeepSeek
-    # three times (the default), which delayed the switch to Beam Free by minutes. Auth
-    # failures and not-found still switch immediately; transient errors now switch immediately too.
-    settings.agent.api_max_retries = 0;
+    settings.agent.api_max_retries = 1;
     # How long a reload (reloadTriggers, below) waits for work in flight before it stops the
     # gateway anyway. The default, 30 min, keeps Hermes deaf to new messages for too long after a
     # deploy; a run of 60 turns took about 3 min on 2026-11-03.
