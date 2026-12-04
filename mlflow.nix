@@ -1,5 +1,5 @@
-# The wave experiments use durable PostgreSQL metadata and local MLflow artifacts.
-{ config, lib, pkgs, ... }:
+# The forecast experiments use durable PostgreSQL metadata and local MLflow artifacts.
+{ config, lib, pkgs, utils, ... }:
 let
   # The nixpkgs MLflow source build lacks the compiled tracking UI.
   mlflowWheel = pkgs.fetchPypi {
@@ -31,6 +31,9 @@ let
     };
   };
   mlflow = trackingPython.pkgs.mlflow;
+  marolaSite = config.piabrota.marolaSite;
+  windEnabled = marolaSite.enable && (marolaSite.package.windRefresh or false);
+  windFile = "/var/lib/marola-wind/latest.json";
 in
 {
   options.piabrota.mlflow.enable = lib.mkEnableOption "MLflow experiment tracking";
@@ -92,6 +95,53 @@ in
         OnUnitInactiveSec = "5min";
       };
     };
+
+    systemd.services.marola-wind-refresh = lib.mkIf windEnabled {
+      description = "Register and publish the daily NOAA GFS wind forecast";
+      requires = [ "mlflow.service" ];
+      after = [ "mlflow.service" "network-online.target" ];
+      wants = [ "network-online.target" ];
+      startLimitIntervalSec = 3600;
+      startLimitBurst = 3;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = utils.escapeSystemdExecArgs [
+          "${marolaSite.package}/bin/marola-wind-refresh"
+          "--tracking-uri"
+          "http://127.0.0.1:5000"
+          "--output"
+          windFile
+        ];
+        User = "marola";
+        Group = "marola";
+        StateDirectory = "marola-wind";
+        StateDirectoryMode = "0755";
+        UMask = "0022";
+        TimeoutStartSec = "10min";
+        Restart = "on-failure";
+        RestartSec = "5min";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+      };
+    };
+    systemd.timers.marola-wind-refresh = lib.mkIf windEnabled {
+      description = "Refresh Marola wind at 06:00 in São Paulo";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 06:00:00 America/Sao_Paulo";
+        AccuracySec = "1s";
+        Persistent = true;
+      };
+    };
+
+    services.nginx.virtualHosts = lib.mkIf windEnabled (lib.genAttrs ([ marolaSite.domain ] ++ marolaSite.aliases) (_: {
+      locations."= /wind/latest.json" = {
+        alias = windFile;
+        extraConfig = "expires -1;";
+      };
+    }));
 
     systemd.services.mlflow = {
       description = "MLflow experiment tracking";
