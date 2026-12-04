@@ -348,19 +348,31 @@ in
     # other web key is set, no longer an optional skill). OpenAI is already supported by the
     # package's base dependencies, so no model extra is needed.
     extraDependencyGroups = [ "messaging" "mcp" "ddgs" ];
-    # Use Hermes's native OpenAI Responses provider and OPENAI_API_KEY from the env file.
-    settings.model = {
-      provider = "openai-api";
-      default = "gpt-6-luna";
+    # DashScope uses OpenAI Chat Completions and its own API key.
+    settings.providers.qwen-flash = {
+      api = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+      api_mode = "chat_completions";
+      key_env = "DASHSCOPE_API_KEY";
+      default_model = "qwen3.6-flash";
+      extra_body = {
+        enable_thinking = true;
+        reasoning_effort = "medium";
+      };
     };
-    settings.agent.reasoning_effort = "low";
+    settings.model = {
+      provider = "qwen-flash";
+      default = "qwen3.6-flash";
+      base_url = "";
+      api_mode = "chat_completions";
+    };
+    settings.agent.reasoning_effort = "medium";
     settings.auxiliary = {
       # Keep the instant title so a new conversation does not consume a second model call.
       title_generation.model_upgrade_enabled = false;
       goal_judge = {
-        provider = "openai-api";
-        model = "gpt-6-luna";
-        reasoning_effort = "low";
+        provider = "qwen-flash";
+        model = "qwen3.6-flash";
+        reasoning_effort = "medium";
       };
     };
     # Bound terminal output and file reads before their results enter conversation history.
@@ -369,7 +381,7 @@ in
       max_lines = 300;
       max_line_length = 500;
     };
-    # Leave room for tool output and repeated calls against the shared Luna quota.
+    # Leave room for tool output and repeated calls against the shared Qwen quota.
     settings.compression = {
       threshold = 0.10;
       threshold_tokens = 16000;
@@ -378,7 +390,7 @@ in
       proactive_prune_tokens = 12000;
       proactive_prune_min_result_chars = 3000;
     };
-    # Give Luna one retry when the provider reports a short reset. Longer resets still fail over.
+    # Give Qwen one retry when the provider reports a short reset. Longer resets still fail over.
     settings.fallback.min_switch_reset_seconds = 30;
     # Both Go models draw from the same subscription quota. Keep one configured fallback.
     settings.fallback_providers = [
@@ -392,9 +404,9 @@ in
     # `/goal resume` continues for 6 more.
     settings.goals.max_turns = 6;
     settings.delegation = {
-      provider = "openai-api";
-      model = "gpt-6-luna";
-      reasoning_effort = "low";
+      provider = "qwen-flash";
+      model = "qwen3.6-flash";
+      reasoning_effort = "medium";
       fallback_providers = [
         {
           provider = "opencode-go";
@@ -488,7 +500,7 @@ in
     # rig (OpenRig's CLI, for the hermes-rig skill) is added by openrig.nix.
     # manim renders animations for the hermes-manim skill (hermes/skills/hermes-manim), and
     # manim-smoke renders its smoke scene.
-    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun dshWrapped dshStream dshRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: OPENAI_API_KEY, OPENCODE_GO_API_KEY, the Claude token that the omp
+    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun dshWrapped dshStream dshRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: DASHSCOPE_API_KEY, OPENCODE_GO_API_KEY, the Claude token that the omp
     # wrapper and openrig.nix copy from this same file (CLAUDE_CODE_OAUTH_TOKEN, still there for
     # omp and the rig seats), and a platform's token and allowed users (docs/HERMES.md). Activation
     # copies it into /var/lib/hermes/.hermes/.env; without it Hermes warns and the gateway starts
