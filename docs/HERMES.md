@@ -22,8 +22,8 @@ What exists for Hermes, and what this box takes from it: [`AWESOME-HERMES.md`](A
 |---|---|
 | Mode | Native: a systemd service on the host, with the module's sandbox (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`). Not container mode, which would need Docker or Podman. |
 | Host | piabrota2 (KVM 4), the second VPS, since the move from piabrota (KVM 1) in [MIGRATION-KVM4.md](MIGRATION-KVM4.md). `hermes.nix` sets what does not depend on the machine and leaves the rest at upstream's defaults: the `full` package, 10 subagents at a time, 128 cached agents, no limit on parallel cron jobs, 4 kernels, 128 MiB media. `hosts/piabrota2` caps the gateway at `MemoryMax=8G` and `CPUWeight=50`. |
-| Package | The flake's default, `full`, about 700 MB more (voice, Bedrock, Modal and the like). It adds the extras `messaging` (Telegram, Discord, Slack), `mcp` and `ddgs`. GPT-6 Luna uses the OpenAI provider, supported by the `openai-api` SDK in the package's base dependencies, so no model extra is needed. |
-| Model | `gpt-6-luna` through the `openai-api` provider, at low reasoning effort (Luna Light), for the main conversation, subagents and the goal judge (see "Run settings"). Set `OPENAI_API_KEY` in the secrets file on the machine. |
+| Package | The flake's default, `full`, about 700 MB more (voice, Bedrock, Modal and the like). It adds the extras `messaging` (Telegram, Discord, Slack), `mcp` and `ddgs`. |
+| Model | `qwen3.8-flash` at medium reasoning through the `qwen-flash` provider uses Qwen’s OpenAI-compatible subscription API. Sign in to Qwen Code as the Hermes user. |
 | Secrets | `/var/lib/hermes-secrets/hermes.env`, written by hand on the box, readable by root only. Never in the repository or the store. |
 | Limits | `MemoryMax=8G` (half of 16 GB) and `CPUWeight=50` (half the share of other units) on the gateway, so sshd and a deploy keep room. The dashboard's unit has `MemoryMax=2G` ("The web dashboard"). |
 | State | `/var/lib/hermes` (`HERMES_HOME` is `/var/lib/hermes/.hermes`): the configuration, the memory, the sessions and the `.env`. |
@@ -53,9 +53,9 @@ box (never here, never a value in a PR).
 With no allowed-users list for a platform, the gateway refuses everyone on it. With no secrets
 file, it starts with no platform and runs only the scheduled jobs.
 
-If an existing Discord session repeatedly hits Luna’s token limit, send `/new` in that conversation and resend the message. This starts a fresh session without the old prompt history. A fresh session still needs available OpenAI quota.
+If a session gets too large, send `/new` in Discord to start a conversation without the previous history.
 
-If a fresh session also fails, check the OpenAI error code. A token rate limit depends on the request size and available capacity. `credit_balance_exhausted` means the key’s organization needs API credits. Switching models with the same key does not replenish that balance.
+Hermes uses the Qwen Plus login made by Qwen Code as the service user. The local token helper renews the login under the Qwen Code lock when needed.
 
 ## Run settings
 
@@ -65,11 +65,11 @@ quota. The survey of each key at the pinned commit is in [`AWESOME-HERMES.md`](A
 | Setting | Value | Why |
 |---|---|---|
 | `fallback_providers` (main and `delegation`) | Muse Spark 1.3 Contributor | The OpenCode Go fallback requires available subscription quota. |
-| `model.default` | `gpt-6-luna` (`openai-api`) | One model for everything: it plans, writes, reviews and decides. Low reasoning effort selects the requested Luna Light setting. |
-| `delegation.model`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai-api`) | Use Luna for read-only delegation and the goal judge. Hermes derives session titles without a model call. |
+| `model.default` | `qwen3.8-flash` (`qwen-flash`) | Medium reasoning for conversations. |
+| `delegation.model`, `auxiliary.goal_judge` | `qwen3.8-flash` (`qwen-flash`) | Use Qwen Flash for read-only delegation and the goal judge. Hermes derives session titles without a model call. |
 | `delegation` | at most 2 children, 50 iterations each, one level deep | Small fan-out, for one vCPU and the quota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, on | A bound on a run, and a hard stop on tool loops. |
-| `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Allow one retry. Hermes can stay on Luna when the provider reports a reset in less than 30 seconds. |
+| `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Allow one retry. Hermes can stay on Qwen Flash when the provider reports a reset in less than 30 seconds. |
 | `goals.max_turns` | 6 (default 20) | `/goal` is Hermes's Ralph loop: it continues a task on its own until the judge says done. Each turn can use up to 60 model calls, so 6 turns keep one goal within the quota; `/goal resume` gives 6 more. |
 | `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0.10, 16,000, 6 | Trigger compaction earlier and protect fewer recent messages so old tool output takes less space. The trigger does not cap the final API request or cumulative TPM. At 12,000 tokens, Hermes can prune older tool output without calling a model. |
 | `tool_output` | 12,000 / 300 / 500 | Limit terminal output to 12,000 bytes and file reads to 300 lines per page, with 500 characters per line. This reduces the tool output carried into subsequent model calls. |
@@ -319,7 +319,7 @@ The pirsig tools are now `mcp__pirsig__...` and their skills `pirsig-smart-notes
 Without the secrets file, activation only warns (`cannot read environmentFile`) and the gateway
 starts with no platform, running only the scheduled jobs. A deploy never fails because of it.
 
-1. Get an OpenAI API key on your computer. The gateway reads it as `OPENAI_API_KEY`. Keep the
+1. On piabrota2, run `sudo -u hermes -H nix run github:NixOS/nixpkgs/nixos-unstable#qwen-code`. In Qwen Code, open `/auth`, choose Qwen Account with Subscription, and sign in with the Qwen Plus account. Keep the
    OpenCode Go key too: the omp wrapper and dsh coding worker still use it. Keep the Claude token
    too if it is already in the file: the omp wrapper and the seats of openrig.nix still read it.
 2. Make a bot on the platform you want. On Telegram: talk to
@@ -330,7 +330,6 @@ starts with no platform, running only the scheduled jobs. A deploy never fails b
    ```console
    ssh h0ffmann@hermes.piabrota.art
    sudo install -m 600 /dev/stdin /var/lib/hermes-secrets/hermes.env
-   OPENAI_API_KEY=...
    OPENCODE_GO_API_KEY=...
    CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-...   # only the Claude Code seats of OpenRig read it
    TELEGRAM_BOT_TOKEN=123456:ABC...

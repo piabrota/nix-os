@@ -33,7 +33,7 @@ deny_patterns:
   - description: '[SECRETS] the env files, auth.json or SSH keys'
     enabled: true
     group: SECRETS
-    pattern: '(?:hermes-secrets|\.hermes/\.env|(?:^|[\s/"''=])\.env\b|auth\.json|\.ssh/|\bid_(?:rsa|ed25519|ecdsa)\b)'
+    pattern: '(?:hermes-secrets|\.hermes/\.env|(?:^|[\s/"''=])\.env\b|auth\.json|subscription_credentials\.json|qwen-plus-token|\.ssh/|\bid_(?:rsa|ed25519|ecdsa)\b)'
   - description: '[SECRETS] dumping the environment'
     enabled: true
     group: SECRETS
