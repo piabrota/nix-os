@@ -61,6 +61,28 @@ sudo systemctl start marola-wave-sync.service
 journalctl -u marola-wave-sync.service -n 30
 ```
 
+### Verifying publication
+
+On piabrota2, list imported cycles and check the number of field steps in each.
+
+```sh
+sudo -u marola psql 'host=/run/postgresql dbname=marola' -c \
+  'SELECT feed, run_init, count(*) AS steps FROM marola_wave_steps GROUP BY feed, run_init ORDER BY run_init DESC;'
+```
+
+The public `/waves/global/latest.json` should show the imported cycle and the
+`global-1deg` arm. Open [Marola Wave](https://marola.dev/?layer=waves-ww3)
+and inspect wave values in the Pacific and Atlantic. To verify the MLflow run,
+open an SSH tunnel from your workstation.
+
+```sh
+ssh -N -L 127.0.0.1:15000:127.0.0.1:5000 "$wave_host"
+```
+
+Open `http://127.0.0.1:15000`, select the `marola-wave` experiment, and find the
+finished run named `<run_init>/ww3-gpu/global-1deg`. Its artifacts include
+`latest.json`, the grid index and each archived forecast step.
+
 ### Backing up the wave archive
 
 On piabrota2, dump the `marola` database as its owner over the local socket. After a successful
