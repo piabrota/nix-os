@@ -23,7 +23,7 @@ What exists for Hermes, and what this box takes from it: [`AWESOME-HERMES.md`](A
 | Mode | Native: a systemd service on the host, with the module's sandbox (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`). Not container mode, which would need Docker or Podman. |
 | Host | piabrota2 (KVM 4), the second VPS, since the move from piabrota (KVM 1) in [MIGRATION-KVM4.md](MIGRATION-KVM4.md). `hermes.nix` sets what does not depend on the machine and leaves the rest at upstream's defaults: the `full` package, 10 subagents at a time, 128 cached agents, no limit on parallel cron jobs, 4 kernels, 128 MiB media. `hosts/piabrota2` caps the gateway at `MemoryMax=8G` and `CPUWeight=50`. |
 | Package | The flake's default, `full`, about 700 MB more (voice, Bedrock, Modal and the like). It adds the extras `messaging` (Telegram, Discord, Slack), `mcp` and `ddgs`. |
-| Model | `qwen3.6-flash` at medium reasoning through the `qwen-flash` provider uses DashScope’s OpenAI-compatible Chat Completions API. Set `DASHSCOPE_API_KEY` on the host. |
+| Model | `qwen3.8-flash` at medium reasoning through the `qwen-flash` provider uses Qwen’s OpenAI-compatible subscription API. Sign in to Qwen Code as the Hermes user. |
 | Secrets | `/var/lib/hermes-secrets/hermes.env`, written by hand on the box, readable by root only. Never in the repository or the store. |
 | Limits | `MemoryMax=8G` (half of 16 GB) and `CPUWeight=50` (half the share of other units) on the gateway, so sshd and a deploy keep room. The dashboard's unit has `MemoryMax=2G` ("The web dashboard"). |
 | State | `/var/lib/hermes` (`HERMES_HOME` is `/var/lib/hermes/.hermes`): the configuration, the memory, the sessions and the `.env`. |
@@ -55,7 +55,7 @@ file, it starts with no platform and runs only the scheduled jobs.
 
 If a session gets too large, send `/new` in Discord to start a conversation without the previous history.
 
-Qwen Plus uses Qwen Code sign-in. This Hermes route requires a DashScope API key with access to Flash.
+Hermes uses the Qwen Plus login made by Qwen Code as the service user. The local token helper renews the login under the Qwen Code lock when needed.
 
 ## Run settings
 
@@ -65,8 +65,8 @@ quota. The survey of each key at the pinned commit is in [`AWESOME-HERMES.md`](A
 | Setting | Value | Why |
 |---|---|---|
 | `fallback_providers` (main and `delegation`) | Muse Spark 1.3 Contributor | The OpenCode Go fallback requires available subscription quota. |
-| `model.default` | `qwen3.6-flash` (`qwen-flash`) | Medium reasoning for conversations. |
-| `delegation.model`, `auxiliary.goal_judge` | `qwen3.6-flash` (`qwen-flash`) | Use Qwen Flash for read-only delegation and the goal judge. Hermes derives session titles without a model call. |
+| `model.default` | `qwen3.8-flash` (`qwen-flash`) | Medium reasoning for conversations. |
+| `delegation.model`, `auxiliary.goal_judge` | `qwen3.8-flash` (`qwen-flash`) | Use Qwen Flash for read-only delegation and the goal judge. Hermes derives session titles without a model call. |
 | `delegation` | at most 2 children, 50 iterations each, one level deep | Small fan-out, for one vCPU and the quota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, on | A bound on a run, and a hard stop on tool loops. |
 | `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Allow one retry. Hermes can stay on Qwen Flash when the provider reports a reset in less than 30 seconds. |
@@ -319,7 +319,7 @@ The pirsig tools are now `mcp__pirsig__...` and their skills `pirsig-smart-notes
 Without the secrets file, activation only warns (`cannot read environmentFile`) and the gateway
 starts with no platform, running only the scheduled jobs. A deploy never fails because of it.
 
-1. Get a DashScope API key with access to Qwen3.6 Flash. The gateway reads `DASHSCOPE_API_KEY`. Keep the
+1. On piabrota2, run `sudo -u hermes -H nix run github:NixOS/nixpkgs/nixos-unstable#qwen-code`. In Qwen Code, open `/auth`, choose Qwen Account with Subscription, and sign in with the Qwen Plus account. Keep the
    OpenCode Go key too: the omp wrapper and dsh coding worker still use it. Keep the Claude token
    too if it is already in the file: the omp wrapper and the seats of openrig.nix still read it.
 2. Make a bot on the platform you want. On Telegram: talk to
@@ -330,7 +330,6 @@ starts with no platform, running only the scheduled jobs. A deploy never fails b
    ```console
    ssh h0ffmann@hermes.piabrota.art
    sudo install -m 600 /dev/stdin /var/lib/hermes-secrets/hermes.env
-   DASHSCOPE_API_KEY=...
    OPENCODE_GO_API_KEY=...
    CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-...   # only the Claude Code seats of OpenRig read it
    TELEGRAM_BOT_TOKEN=123456:ABC...

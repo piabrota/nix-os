@@ -78,6 +78,7 @@ tools:
     - /var/lib/hermes/.hermes
     - /var/lib/hermes-secrets
     - /var/lib/hermes/.ssh
+    - /var/lib/hermes/.qwen
     - /var/lib/hermes/.config/gh
 
 # Hermes's deny list (hermes/dangerous-patterns.yaml) sees only the outer `omp` command, not what
@@ -95,6 +96,8 @@ bash:
     - { match: "*.hermes/*", approval: deny }
     - { match: "*/.env*", approval: deny }
     - { match: "*auth.json*", approval: deny }
+    - { match: "*subscription_credentials.json*", approval: deny }
+    - { match: "*qwen-plus-token*", approval: deny }
     - { match: "*/proc/*/environ*", approval: deny }
     - { match: "*/proc/self/*", approval: deny }
     - { match: "*.ssh/*", approval: deny }

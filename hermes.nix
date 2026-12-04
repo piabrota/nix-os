@@ -161,6 +161,10 @@ let
   });
   # The Scala commands of this repository (scala/README.md); each one below is a program of its own.
   scripts = pkgs.callPackage ./scala { };
+  qwenPlusToken = scripts.command {
+    name = "qwen-plus-token";
+    runtimeInputs = [ pkgs.curl ];
+  };
   # Qwen Code settings for the hermes user: auto-approve every tool call (YOLO mode),
   # so Qwen Code never prompts for file edits or shell commands. Shipped as a store
   # file and copied into /var/lib/hermes/.qwen/settings.json on activation (below).
@@ -348,12 +352,12 @@ in
     # other web key is set, no longer an optional skill). OpenAI is already supported by the
     # package's base dependencies, so no model extra is needed.
     extraDependencyGroups = [ "messaging" "mcp" "ddgs" ];
-    # DashScope uses OpenAI Chat Completions and its own API key.
+    # Qwen Plus uses OpenAI Chat Completions with the Qwen Code subscription login.
     settings.providers.qwen-flash = {
-      api = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+      api = "https://api.qwen.ai/compatible-mode/v1";
       api_mode = "chat_completions";
-      key_env = "DASHSCOPE_API_KEY";
-      default_model = "qwen3.6-flash";
+      key_cmd = "${qwenPlusToken}/bin/qwen-plus-token";
+      default_model = "qwen3.8-flash";
       extra_body = {
         enable_thinking = true;
         reasoning_effort = "medium";
@@ -361,7 +365,7 @@ in
     };
     settings.model = {
       provider = "qwen-flash";
-      default = "qwen3.6-flash";
+      default = "qwen3.8-flash";
       base_url = "";
       api_mode = "chat_completions";
     };
@@ -371,7 +375,7 @@ in
       title_generation.model_upgrade_enabled = false;
       goal_judge = {
         provider = "qwen-flash";
-        model = "qwen3.6-flash";
+        model = "qwen3.8-flash";
         reasoning_effort = "medium";
       };
     };
@@ -405,7 +409,7 @@ in
     settings.goals.max_turns = 6;
     settings.delegation = {
       provider = "qwen-flash";
-      model = "qwen3.6-flash";
+      model = "qwen3.8-flash";
       reasoning_effort = "medium";
       fallback_providers = [
         {
@@ -500,7 +504,7 @@ in
     # rig (OpenRig's CLI, for the hermes-rig skill) is added by openrig.nix.
     # manim renders animations for the hermes-manim skill (hermes/skills/hermes-manim), and
     # manim-smoke renders its smoke scene.
-    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun dshWrapped dshStream dshRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: DASHSCOPE_API_KEY, OPENCODE_GO_API_KEY, the Claude token that the omp
+    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun dshWrapped dshStream dshRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: OPENCODE_GO_API_KEY, the Claude token that the omp
     # wrapper and openrig.nix copy from this same file (CLAUDE_CODE_OAUTH_TOKEN, still there for
     # omp and the rig seats), and a platform's token and allowed users (docs/HERMES.md). Activation
     # copies it into /var/lib/hermes/.hermes/.env; without it Hermes warns and the gateway starts
