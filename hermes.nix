@@ -348,28 +348,19 @@ in
     # other web key is set, no longer an optional skill). OpenAI is already supported by the
     # package's base dependencies, so no model extra is needed.
     extraDependencyGroups = [ "messaging" "mcp" "ddgs" ];
-    # GPT-6 Luna through the OpenAI API: OPENAI_API_KEY in the env file below. Never a key here:
-    # settings land in the store.
+    # Use Hermes's native OpenAI Responses provider and OPENAI_API_KEY from the env file.
     settings.model = {
-      provider = "openai";
+      provider = "openai-api";
       default = "gpt-6-luna";
     };
-    # Luna Light means low reasoning effort. Apply it to the gateway and the calls Hermes makes
-    # on its behalf, including read-only delegation and auxiliary tasks.
     settings.agent.reasoning_effort = "low";
     settings.auxiliary = {
-      title_generation = {
-        provider = "openai";
-        model = "gpt-6-luna";
-      };
-      skills_hub = {
-        provider = "openai";
-        model = "gpt-6-luna";
-      };
-      # The judge of /goal (Hermes's Ralph loop): one short verdict after each turn.
+      # Keep the instant title so a new conversation does not consume a second model call.
+      title_generation.model_upgrade_enabled = false;
       goal_judge = {
-        provider = "openai";
+        provider = "openai-api";
         model = "gpt-6-luna";
+        reasoning_effort = "low";
       };
     };
     # Leave room for tool output and repeated calls against the shared Luna quota.
@@ -377,6 +368,8 @@ in
       threshold = 0.10;
       threshold_tokens = 16000;
       protect_last_n = 6;
+      # Prune old tool results before compaction needs a model call.
+      proactive_prune_tokens = 12000;
     };
     # Give Luna one retry when the provider reports a short reset. Longer resets still fail over.
     settings.fallback.min_switch_reset_seconds = 30;
@@ -392,7 +385,7 @@ in
     # `/goal resume` continues for 6 more.
     settings.goals.max_turns = 6;
     settings.delegation = {
-      provider = "openai";
+      provider = "openai-api";
       model = "gpt-6-luna";
       reasoning_effort = "low";
       fallback_providers = [
