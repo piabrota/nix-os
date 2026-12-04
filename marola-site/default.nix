@@ -6,7 +6,7 @@
 # app image it pins (marola-image), site/areas.json, the base map pin and its extract script.
 { lib, callPackage, fetchFromGitHub }:
 let
-  rev = "e82b861d97ab46d0064827be6284a482a62d50ea";
+  rev = "d2207e0a5ba3724d4a43bdbd254dfea88dbe9548";
   src = fetchFromGitHub {
     owner = "marola-dev";
     repo = "marola-site";
