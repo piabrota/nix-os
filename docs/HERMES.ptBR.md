@@ -22,8 +22,8 @@ O que existe para o Hermes, e o que esta máquina usa: [`AWESOME-HERMES.ptBR.md`
 |---|---|
 | Modo | Nativo: um serviço systemd no host, com o sandbox do módulo (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`). Não o modo container, que pediria Docker ou Podman. |
 | Host | piabrota2 (KVM 4), a segunda VPS, desde a mudança do piabrota (KVM 1) no [MIGRATION-KVM4.md](MIGRATION-KVM4.md). O `hermes.nix` define o que não depende da máquina e deixa o resto nos padrões do upstream: o pacote `full`, 10 subagentes de cada vez, 128 agentes em cache, sem limite de jobs de cron em paralelo, 4 kernels, mídia de 128 MiB. O `hosts/piabrota2` limita o gateway a `MemoryMax=8G` e `CPUWeight=50`. |
-| Pacote | O padrão do flake, `full`, uns 700 MB a mais (voz, Bedrock, Modal e afins). Ele soma os extras `messaging` (Telegram, Discord, Slack), `mcp` e `ddgs`. O GPT-6 Luna usa o provedor OpenAI, compatível com o SDK `openai` que já vem nas dependências base do pacote, então nenhum extra de modelo é preciso. |
-| Modelo | `gpt-6-luna` pelo provedor `openai`, com raciocínio baixo (Luna Light), para a conversa principal, os subagentes e as três tarefas auxiliares igualmente (veja "Ajustes de execução"). Configure `OPENAI_API_KEY` no arquivo de segredos da máquina. |
+| Pacote | O padrão do flake, `full`, uns 700 MB a mais (voz, Bedrock, Modal e afins). Ele soma os extras `messaging` (Telegram, Discord, Slack), `mcp` e `ddgs`. O GPT-6 Luna usa o provedor OpenAI, compatível com o SDK `openai-api` que já vem nas dependências base do pacote, então nenhum extra de modelo é preciso. |
+| Modelo | `gpt-6-luna` pelo provedor `openai-api`, com raciocínio baixo (Luna Light), para a conversa principal, os subagentes e o juiz de objetivos (veja "Ajustes de execução"). Configure `OPENAI_API_KEY` no arquivo de segredos da máquina. |
 | Segredos | `/var/lib/hermes-secrets/hermes.env`, escrito à mão na máquina, só root lê. Nunca no repositório nem na store. |
 | Limites | `MemoryMax=8G` (metade de 16 GB) e `CPUWeight=50` (metade da fatia das outras unidades) no gateway, para o sshd e um deploy terem espaço. A unidade do painel tem `MemoryMax=2G` ("O painel web"). |
 | Estado | `/var/lib/hermes` (`HERMES_HOME` é `/var/lib/hermes/.hermes`): a configuração, a memória, as sessões e o `.env`. |
@@ -53,6 +53,8 @@ de segredos na máquina (nunca aqui, e nunca um valor num PR).
 Sem a lista de usuários permitidos de uma plataforma, o gateway recusa todos nela. Sem o arquivo
 de segredos, ele sobe sem plataforma e roda só as tarefas agendadas.
 
+Se uma sessão do Discord atingir repetidamente o limite de tokens do Luna, envie `/new` naquela conversa e mande a mensagem de novo. A nova sessão começa sem o histórico anterior. Ela ainda precisa de cota disponível na OpenAI.
+
 ## Ajustes de execução
 
 O que o `hermes.nix` define além do modelo e dos complementos, para 1 vCPU, 1 GB e a cota de uma
@@ -62,13 +64,13 @@ assinatura. A pesquisa de cada chave no commit fixado está em
 | Ajuste | Valor | Por quê |
 |---|---|---|
 | `fallback_providers` (principal e `delegation`) | Muse Spark 1.3 Contributor | A alternativa pelo OpenCode Go precisa de cota disponível na assinatura. |
-| `model.default` | `gpt-6-luna` (`openai`) | Um modelo para tudo: planeja, escreve, revisa e decide. O raciocínio baixo seleciona o ajuste Luna Light pedido. |
-| `delegation.model`, `auxiliary.title_generation`, `auxiliary.skills_hub`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai`) | O mesmo modelo cuida dos subagentes de leitura e de três tarefas auxiliares (títulos, escolha de skill e o juiz do `/goal`). O Hermes não tem roteador por chamada: ele decide quando delegar, como diz `hermes/SOUL.md`. A compressão, a aprovação de comandos perigosos e a revisão pós-turno também rodam nele. |
+| `model.default` | `gpt-6-luna` (`openai-api`) | Um modelo para tudo: planeja, escreve, revisa e decide. O raciocínio baixo seleciona o ajuste Luna Light pedido. |
+| `delegation.model`, `auxiliary.goal_judge` | `gpt-6-luna` (`openai-api`) | Use o Luna para delegação de leitura e para o juiz de objetivos. O Hermes deriva os títulos de sessão sem chamar o modelo. |
 | `delegation` | até 2 filhos, 50 iterações cada, um nível | Pouca ramificação, para uma vCPU e a cota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, ligado | Um limite por execução e uma parada firme em laços de ferramentas. |
 | `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Permite uma nova tentativa. O Hermes pode continuar no Luna quando o provedor informa que a cota volta em menos de 30 segundos. |
 | `goals.max_turns` | 6 (padrão 20) | O `/goal` é o loop Ralph do Hermes: ele continua uma tarefa sozinho até o juiz dizer que acabou. Cada turno pode usar até 60 chamadas ao modelo, então 6 turnos mantêm um objetivo dentro da cota; o `/goal resume` dá mais 6. |
-| `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0,10, 16.000, 6 | Inicia a compactação mais cedo e protege menos mensagens recentes para reduzir o espaço das saídas antigas de ferramentas. O gatilho não limita o tamanho final da chamada nem o total de tokens por minuto. |
+| `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0,10, 16.000, 6 | Inicia a compactação mais cedo e protege menos mensagens recentes para reduzir o espaço das saídas antigas de ferramentas. O gatilho não limita o tamanho final da chamada nem o total de tokens por minuto. A partir de 12.000 tokens, o Hermes pode reduzir saídas antigas de ferramentas sem chamar um modelo. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h no chat (as pessoas pausam), 5 min no cron e nos subagentes. |
 | `mcp.auto_reload_on_config_change` | desligado | Mudar a configuração não recarrega os servidores MCP (o que derrubaria o cache do prompt); só um deploy muda a configuração. |
 | `agent.agent_cache.max_size` | 16 | Menos agentes em cache, para poupar RAM. |
