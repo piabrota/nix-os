@@ -55,6 +55,8 @@ de segredos, ele sobe sem plataforma e roda só as tarefas agendadas.
 
 Se uma sessão do Discord atingir repetidamente o limite de tokens do Luna, envie `/new` naquela conversa e mande a mensagem de novo. A nova sessão começa sem o histórico anterior. Ela ainda precisa de cota disponível na OpenAI.
 
+Se uma sessão nova também falhar, confira o código de erro da OpenAI. O limite de tokens depende do tamanho da chamada e da capacidade disponível. `credit_balance_exhausted` indica que a organização da chave precisa de créditos da API. Trocar de modelo com a mesma chave não repõe o saldo.
+
 ## Ajustes de execução
 
 O que o `hermes.nix` define além do modelo e dos complementos, para 1 vCPU, 1 GB e a cota de uma
@@ -71,6 +73,7 @@ assinatura. A pesquisa de cada chave no commit fixado está em
 | `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Permite uma nova tentativa. O Hermes pode continuar no Luna quando o provedor informa que a cota volta em menos de 30 segundos. |
 | `goals.max_turns` | 6 (padrão 20) | O `/goal` é o loop Ralph do Hermes: ele continua uma tarefa sozinho até o juiz dizer que acabou. Cada turno pode usar até 60 chamadas ao modelo, então 6 turnos mantêm um objetivo dentro da cota; o `/goal resume` dá mais 6. |
 | `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0,10, 16.000, 6 | Inicia a compactação mais cedo e protege menos mensagens recentes para reduzir o espaço das saídas antigas de ferramentas. O gatilho não limita o tamanho final da chamada nem o total de tokens por minuto. A partir de 12.000 tokens, o Hermes pode reduzir saídas antigas de ferramentas sem chamar um modelo. |
+| `tool_output` | 12.000 / 300 / 500 | Limita a saída do terminal a 12.000 bytes e a leitura de arquivos a 300 linhas por página, com 500 caracteres por linha. Assim, as próximas chamadas levam menos saídas de ferramentas. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h no chat (as pessoas pausam), 5 min no cron e nos subagentes. |
 | `mcp.auto_reload_on_config_change` | desligado | Mudar a configuração não recarrega os servidores MCP (o que derrubaria o cache do prompt); só um deploy muda a configuração. |
 | `agent.agent_cache.max_size` | 16 | Menos agentes em cache, para poupar RAM. |

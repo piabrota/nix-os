@@ -363,6 +363,12 @@ in
         reasoning_effort = "low";
       };
     };
+    # Bound terminal output and file reads before their results enter conversation history.
+    settings.tool_output = {
+      max_bytes = 12000;
+      max_lines = 300;
+      max_line_length = 500;
+    };
     # Leave room for tool output and repeated calls against the shared Luna quota.
     settings.compression = {
       threshold = 0.10;
@@ -370,6 +376,7 @@ in
       protect_last_n = 6;
       # Prune old tool results before compaction needs a model call.
       proactive_prune_tokens = 12000;
+      proactive_prune_min_result_chars = 3000;
     };
     # Give Luna one retry when the provider reports a short reset. Longer resets still fail over.
     settings.fallback.min_switch_reset_seconds = 30;

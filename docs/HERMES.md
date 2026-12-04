@@ -55,6 +55,8 @@ file, it starts with no platform and runs only the scheduled jobs.
 
 If an existing Discord session repeatedly hits Luna’s token limit, send `/new` in that conversation and resend the message. This starts a fresh session without the old prompt history. A fresh session still needs available OpenAI quota.
 
+If a fresh session also fails, check the OpenAI error code. A token rate limit depends on the request size and available capacity. `credit_balance_exhausted` means the key’s organization needs API credits. Switching models with the same key does not replenish that balance.
+
 ## Run settings
 
 What `hermes.nix` sets beyond the model and the add-ons, for one vCPU, 1 GB and a subscription's
@@ -70,6 +72,7 @@ quota. The survey of each key at the pinned commit is in [`AWESOME-HERMES.md`](A
 | `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Allow one retry. Hermes can stay on Luna when the provider reports a reset in less than 30 seconds. |
 | `goals.max_turns` | 6 (default 20) | `/goal` is Hermes's Ralph loop: it continues a task on its own until the judge says done. Each turn can use up to 60 model calls, so 6 turns keep one goal within the quota; `/goal resume` gives 6 more. |
 | `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0.10, 16,000, 6 | Trigger compaction earlier and protect fewer recent messages so old tool output takes less space. The trigger does not cap the final API request or cumulative TPM. At 12,000 tokens, Hermes can prune older tool output without calling a model. |
+| `tool_output` | 12,000 / 300 / 500 | Limit terminal output to 12,000 bytes and file reads to 300 lines per page, with 500 characters per line. This reduces the tool output carried into subsequent model calls. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h for chat (people pause), 5 min for cron and subagents. |
 | `mcp.auto_reload_on_config_change` | off | A config change does not reload the MCP servers (which would drop the prompt cache); only a deploy changes the config. |
 | Qwen Code CLI | on PATH, YOLO approval mode | `pkgs.qwen-code` ships in Hermes's `extraPackages`; `/var/lib/hermes/.qwen/settings.json` is written on activation with `tools.approvalMode: "yolo"`, so Qwen Code never prompts for file edits or shell commands. |
