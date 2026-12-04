@@ -1,4 +1,4 @@
-# PostgreSQL stores the forecast inputs and MLflow's separate experiment metadata.
+# Local PostgreSQL stores MLflow metadata; Supabase stores the wave archive.
 { config, lib, pkgs, utils, ... }:
 let
   # The nixpkgs MLflow source build lacks the compiled tracking UI.
@@ -34,7 +34,8 @@ let
   marolaSite = config.piabrota.marolaSite;
   windEnabled = marolaSite.enable && (marolaSite.package.windRefresh or false);
   windFile = "/var/lib/marola-wind/latest.json";
-  wavePostgres = marolaSite.enable && (marolaSite.package.wavePostgres or false);
+  waveSupabase = marolaSite.enable && (marolaSite.package.waveSupabase or false);
+  waveService = "/etc/marola/wave-pg-service.conf";
   waveRoot = "/var/lib/marola-waves";
 in
 {
@@ -51,43 +52,38 @@ in
       enable = true;
       package = pkgs.postgresql_17;
       settings = {
-        # PGX already uses TCP 5432. MLflow and the wave publisher use a local Unix socket.
+        # PGX already uses TCP 5432. MLflow uses a local Unix socket.
         listen_addresses = lib.mkForce "";
         max_connections = 20;
         shared_buffers = "32MB";
       };
-      authentication = lib.mkIf wavePostgres ''
-        local marola marola   peer
-        local marola postgres peer map=postgres
-        local marola all      reject
-      '';
-      ensureDatabases = [ "mlflow" ] ++ lib.optional wavePostgres "marola";
+      ensureDatabases = [ "mlflow" ];
       ensureUsers = [{
         name = "mlflow";
         ensureDBOwnership = true;
-      }] ++ lib.optional wavePostgres {
-        name = "marola";
-        ensureDBOwnership = true;
-      };
+      }];
     };
 
     systemd.services.marola-wave-sync = lib.mkIf marolaSite.enable {
       description = "Register and publish Marola wave forecasts";
-      requires = [ "mlflow.service" ] ++ lib.optional wavePostgres "postgresql-setup.service";
-      after = [ "mlflow.service" ] ++ [ (if wavePostgres then "postgresql-setup.service" else "network-online.target") ];
-      wants = lib.optional (!wavePostgres) "network-online.target";
-      path = lib.optional (!wavePostgres) pkgs.git;
-      environment = lib.optionalAttrs (!wavePostgres) { GIT_TERMINAL_PROMPT = "0"; };
+      requires = [ "mlflow.service" ];
+      after = [ "mlflow.service" "network-online.target" ];
+      wants = [ "network-online.target" ];
+      path = lib.optional (!waveSupabase) pkgs.git;
+      environment = lib.optionalAttrs (!waveSupabase) { GIT_TERMINAL_PROMPT = "0"; };
+      unitConfig.ConditionPathExists = lib.mkIf waveSupabase waveService;
       serviceConfig = {
         Type = "oneshot";
+        LoadCredential = lib.mkIf waveSupabase "wave-pg-service:${waveService}";
+        Environment = lib.mkIf waveSupabase "PGSERVICEFILE=%d/wave-pg-service";
         User = "marola";
         Group = "marola";
         UMask = "0022";
         ExecStart = utils.escapeSystemdExecArgs ([
           "${marolaSite.package}/bin/marola-tools"
-        ] ++ (if wavePostgres then [
+        ] ++ (if waveSupabase then [
           "wave-publish"
-          "host=/run/postgresql dbname=marola"
+          "service=marola-wave"
         ] else [
           "wave-sync"
           "https://github.com/marola-dev/marola-site.git"
