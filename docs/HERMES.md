@@ -64,7 +64,7 @@ quota. The survey of each key at the pinned commit is in [`AWESOME-HERMES.md`](A
 
 | Setting | Value | Why |
 |---|---|---|
-| `fallback_providers` (main and `delegation`) | Muse Spark 1.3 Contributor | The OpenCode Go fallback requires available subscription quota. |
+| `fallback_providers` (main and `delegation`) | GPT-6 Luna via Codex, then Muse Spark 1.3 Contributor via OpenCode Go | Sign in to Codex as the `hermes` user with `hermes auth add openai-codex --type oauth`. Hermes includes this provider and needs no Codex binary. |
 | `model.default` | `qwen3.8-flash` (`qwen-flash`) | Medium reasoning for conversations. |
 | `delegation.model`, `auxiliary.goal_judge` | `qwen3.8-flash` (`qwen-flash`) | Use Qwen Flash for read-only delegation and the goal judge. Hermes derives session titles without a model call. |
 | `delegation` | at most 2 children, 50 iterations each, one level deep | Small fan-out, for one vCPU and the quota. |
