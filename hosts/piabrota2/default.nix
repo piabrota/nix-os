@@ -30,6 +30,7 @@
     ../../hffmnn.nix
     # marola-site (marola-dev/marola-site): the Haskell server behind nginx (docs/MAROLA-SITE.md).
     ../../marola-site.nix
+    ../../mlflow.nix
     # tyler-durden-bot (tyler-durden-bot.nix): a Hermes webhook route that summarizes large pull
     # requests on h0ffmann/proof. tyler.piabrota.art must point at this box before it is on.
     ../../tyler-durden-bot.nix
@@ -50,6 +51,7 @@
 
   piabrota.hermesWeb.enable = true;
   piabrota.pgx.enable = true;
+  piabrota.mlflow.enable = true;
   # The lofi bot (lofi.nix, docs/LOFI.md). Idle until its token and IDs are on the box.
   piabrota.lofi.enable = true;
   # Hermes operates it with `rig` and the skill hermes-rig; docs/OPENRIG.md.
