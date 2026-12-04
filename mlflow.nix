@@ -1,8 +1,23 @@
 # The wave experiments use durable PostgreSQL metadata and local MLflow artifacts.
 { config, lib, pkgs, ... }:
 let
+  # The nixpkgs MLflow source build lacks the compiled tracking UI.
+  mlflowWheel = pkgs.fetchPypi {
+    pname = "mlflow";
+    version = "3.12.0";
+    format = "wheel";
+    dist = "py3";
+    python = "py3";
+    hash = "sha256-4cKO1MSFV8xSx2bxfxylgmdT3fJB1D8w+ZxF9+prPOA=";
+  };
   trackingPython = pkgs.python3.override {
     packageOverrides = _: prev: {
+      mlflow = prev.mlflow.overridePythonAttrs (old: {
+        postInstall = (old.postInstall or "") + ''
+          ${lib.getExe pkgs.unzip} -qo ${mlflowWheel} 'mlflow/server/js/build/*' -d "$out/${pkgs.python3.sitePackages}"
+          test -s "$out/${pkgs.python3.sitePackages}/mlflow/server/js/build/index.html"
+        '';
+      });
       # MLflow 3.12 requires Starlette <1. Keep the compatibility pin local to MLflow.
       starlette = prev.starlette.overridePythonAttrs (_: {
         version = "0.52.1";
