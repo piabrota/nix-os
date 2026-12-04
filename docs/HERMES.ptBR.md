@@ -65,7 +65,7 @@ assinatura. A pesquisa de cada chave no commit fixado está em
 
 | Ajuste | Valor | Por quê |
 |---|---|---|
-| `fallback_providers` (principal e `delegation`) | Muse Spark 1.3 Contributor | A alternativa pelo OpenCode Go precisa de cota disponível na assinatura. |
+| `fallback_providers` (principal e `delegation`) | GPT-6 Luna pelo Codex, depois Muse Spark 1.3 Contributor pelo OpenCode Go | Entre no Codex como usuário `hermes` com `hermes auth add openai-codex --type oauth`. O Hermes inclui esse provedor e dispensa o binário do Codex. |
 | `model.default` | `qwen3.8-flash` (`qwen-flash`) | Raciocínio médio nas conversas. |
 | `delegation.model`, `auxiliary.goal_judge` | `qwen3.8-flash` (`qwen-flash`) | Use o Qwen Flash para delegação de leitura e para o juiz de objetivos. O Hermes deriva os títulos de sessão sem chamar o modelo. |
 | `delegation` | até 2 filhos, 50 iterações cada, um nível | Pouca ramificação, para uma vCPU e a cota. |

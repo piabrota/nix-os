@@ -161,6 +161,17 @@ let
   });
   # The Scala commands of this repository (scala/README.md); each one below is a program of its own.
   scripts = pkgs.callPackage ./scala { };
+  # Use the ChatGPT subscription first when Qwen cannot answer.
+  qwenFallbacks = [
+    {
+      provider = "openai-codex";
+      model = "gpt-6-luna";
+    }
+    {
+      provider = "opencode-go";
+      model = "muse-spark-1.3-contributor";
+    }
+  ];
   qwenPlusToken = scripts.command {
     name = "qwen-plus-token";
     runtimeInputs = [ pkgs.curl ];
@@ -370,6 +381,7 @@ in
       api_mode = "chat_completions";
     };
     settings.agent.reasoning_effort = "medium";
+    settings.agent.reasoning_overrides."gpt-6-luna" = "low";
     settings.auxiliary = {
       # Keep the instant title so a new conversation does not consume a second model call.
       title_generation.model_upgrade_enabled = false;
@@ -396,13 +408,7 @@ in
     };
     # Give Qwen one retry when the provider reports a short reset. Longer resets still fail over.
     settings.fallback.min_switch_reset_seconds = 30;
-    # Both Go models draw from the same subscription quota. Keep one configured fallback.
-    settings.fallback_providers = [
-      {
-        provider = "opencode-go";
-        model = "muse-spark-1.3-contributor";
-      }
-    ];
+    settings.fallback_providers = qwenFallbacks;
     # /goal continues a task on its own until the judge says done. The default budget is 20 turns,
     # each up to agent.max_turns (60) model calls; 6 keeps one goal within the Go plan's windows.
     # `/goal resume` continues for 6 more.
@@ -411,12 +417,7 @@ in
       provider = "qwen-flash";
       model = "qwen3.8-flash";
       reasoning_effort = "medium";
-      fallback_providers = [
-        {
-          provider = "opencode-go";
-          model = "muse-spark-1.3-contributor";
-        }
-      ];
+      fallback_providers = qwenFallbacks;
       # Shallow fan-out, for API quota and a small host. How many children run at once depends on
       # the machine: upstream's 10 on piabrota2.
       max_iterations = 50;
