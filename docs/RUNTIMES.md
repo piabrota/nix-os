@@ -3,7 +3,7 @@
 [Português](RUNTIMES.ptBR.md)
 
 A runtime is the program that a seat runs. The member's `runtime:` field in a rig spec names it.
-OpenRig 0.7.26 has six built in: `claude-code`, `codex`, `pi`, `omp`, `terminal` and `stub`. It also
+OpenRig 0.7.28 has six built in: `claude-code`, `codex`, `pi`, `omp`, `terminal` and `stub`. It also
 loads community harnesses, which a spec names as `runtime: <name>`. This page compares them and says
 which ones this box runs. The rest of the OpenRig setup is in [`OPENRIG.md`](OPENRIG.md).
 
@@ -139,7 +139,7 @@ need its own OpenAI login, which the owner has not given.
 ### Feasibility for the wave forecaster port rig
 
 Both seats in `wave-forecaster-dev` can target `runtime: codex` and `model: gpt-6-luna`.
-The pinned [OpenRig 0.7.26 adapter][codex-adapter] passes the model to Codex with `-m` and
+The pinned [OpenRig 0.7.28 adapter][codex-adapter] passes the model to Codex with `-m` and
 supports a rig-level `CODEX_HOME`. The integration rig has a separate omp configuration and
 uses an OpenCode Go API key. Removing provider keys from the whole service would also affect
 other rigs.
@@ -164,7 +164,7 @@ access for the tested ChatGPT account. The OpenRig seat and piabrota2 are still 
    old runtime from its snapshot. Once current work is saved, archive the old rig, import the
    validated spec, then verify a keeper restart uses Codex before returning to unattended work.
 
-[codex-adapter]: https://github.com/mvschwarz/openrig/blob/v0.7.26/packages/daemon/src/adapters/codex-runtime-adapter.ts
+[codex-adapter]: https://github.com/mvschwarz/openrig/blob/v0.7.28/packages/daemon/src/adapters/codex-runtime-adapter.ts
 [ChatGPT sign-in and credential storage](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) ·
 [Codex model IDs](https://learn.chatgpt.com/docs/models)
 

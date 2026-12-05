@@ -9,7 +9,7 @@ This page does not repeat it. It says what is only true of this module and this 
 
 ## What it is
 
-[OpenRig](https://github.com/mvschwarz/openrig) (`mvschwarz/openrig`, version 0.7.26, Apache-2.0) is a
+[OpenRig](https://github.com/mvschwarz/openrig) (`mvschwarz/openrig`, version 0.7.28, Apache-2.0) is a
 control plane for a team of AI coding agents. A daemon keeps the state in SQLite. Each agent is a
 "seat": a program in a tmux pane. The `rig` command starts rigs (teams), sends messages to seats
 and reads their output.
@@ -31,8 +31,8 @@ The rig has not yet done a task: see "Status today".
 
 ### Status today
 
-- OpenRig 0.7.26 runs on piabrota2 as the unit `openrig`: loopback only, `MemoryMax=4G`. Its web UI
-  is at https://rig.piabrota.art behind basic auth (see "The web UI").
+- OpenRig 0.7.28 runs on piabrota2 as the unit `openrig`: loopback only, `MemoryMax=4G`. Its web UI
+  is at https://rig.piabrota.art, over TLS and without a login (see "The web UI").
 - Six rigs are specified. `piabrota-dev` (`openrig/specs/rigs/piabrota-dev/rig.yaml`) has three seats on
   `omp`, `dev-builder`, `dev-front-builder` and `dev-reviewer`. All run without approval prompts
   (`permission_policy: builtin:yolo`, the owner's decision in PR 124). They use the owner's Claude
@@ -80,7 +80,7 @@ Steps 2 to 5 **will** run this way. They have not run yet.
   `git push`, `gh` and `sudo`.
 - No secret in a spec, a task or a message.
 - At most three seats at the same time, in one rig (`MemoryHigh=3G` at piabrota2).
-- The UI is behind basic auth and TLS. It has a terminal for each seat: see "The web UI".
+- The UI is behind TLS, with no login. It has a terminal for each seat: see "The web UI".
 
 ### What is next, and what is not proved
 
@@ -96,7 +96,7 @@ Steps 2 to 5 **will** run this way. They have not run yet.
 |Option|`piabrota.openrig.enable`. Off by default. `hosts/piabrota2/default.nix` turns it on. `piabrota` does not import the module. `piabrota.openrig.waveForecaster.enable` and `piabrota.openrig.thesis.enable` turn on the rigs of the two blocks below. The first is on at piabrota2, the second is off. `piabrota.openrig.waveForecaster.alwaysOn.enable` adds the keeper of the port rig: it is on.|
 |User|The system user and group `openrig`, no login shell. State in `/var/lib/openrig` (`HOME`, and `OPENRIG_HOME` is `.openrig` in it). Seats work in `/var/lib/openrig/work`.|
 |Unit|`openrig` runs `node .../daemon/dist/index.js` in the foreground, as `openrig`.|
-|Network|The daemon listens on `127.0.0.1:7433` (`OPENRIG_BIND_HOST`) and serves the web UI there. No firewall port, no ACME. The option `piabrota.openrig.web` adds an nginx vhost at `rig.piabrota.art` with basic auth: it is on.|
+|Network|The daemon listens on `127.0.0.1:7433` (`OPENRIG_BIND_HOST`) and serves the web UI there. No firewall port, no ACME. The option `piabrota.openrig.web` adds an nginx vhost at `rig.piabrota.art`: it is on, with no login.|
 |Path|`tmux`, `bash`, `git`, `ps`, `lsof`, `node`, `rig` and the seat `omp`. NixOS adds `coreutils`, `findutils`, `grep`, `sed`.|
 |Seat `omp`|`omp/wrapper.nix` with `ceiling = null` and `hermes/omp-seat-append-system.md`: the one wrapper of the repository, as PR 124 decided. Its rules (`hermes/omp.yml`) are the guard of a seat.|
 |Permissions|The rig sets `permission_policy: builtin:yolo`: the seats run without approval prompts. This is the owner's decision in PR 124. `OPENRIG_YOLO=1` in the unit does not do it: a rig with no policy gets the floor, and a policy wins over the variable. The deny rules of `hermes/omp.yml` stay in force. Hermes cannot change it: its deny list blocks `OPENRIG_YOLO` and the permission commands of `rig`.|
@@ -140,7 +140,7 @@ a wall. The seat norms say: never read a secret.
 
 ## Packaging
 
-`openrig/package.nix` builds OpenRig from source (the tag `v0.7.26`, commit `78e8058b...`) with
+`openrig/package.nix` builds OpenRig from source (the tag `v0.7.28`, commit `e87d5a21...`) with
 `buildNpmPackage`. The source hash and the hash of the npm dependencies are fixed. No prebuilt
 binary is used. The native addon `better-sqlite3` is compiled from its bundled source. The web UI is
 built with `tsc` and `vite`, and only its `dist` folder is installed (see "The web UI"). The package has the layout of the npm package `@openrig/cli`, so `rig` finds its daemon.
@@ -154,15 +154,14 @@ builds it into `@openrig/cli/ui/dist`. The unit sets `OPENRIG_UI_ENABLED=true`, 
 it at `http://127.0.0.1:7433`. The setting is read once, at start. Upstream keeps the UI in
 maintenance mode: expect no new features.
 
-**It is on at https://rig.piabrota.art** (`hosts/piabrota2/default.nix`). The login is the same as
-for `hermes.piabrota.art`: the file `/var/lib/hermes-web-secrets/htpasswd` (see `hermes-web.nix`). The
-deploy makes the certificate: nginx asks Let's Encrypt for it (ACME) on the first start of the vhost.
+**It is on at https://rig.piabrota.art** (`hosts/piabrota2/default.nix`), with no login. The owner
+opened it without basic auth (2026-12-04). The page stays closed to other names: the vhost serves
+only that domain. The deploy makes the certificate: nginx asks Let's Encrypt for it (ACME) on the first start of the vhost.
 The DNS record of the name already points at the box.
 
-**To give the UI its own login**, set `piabrota.openrig.web.htpasswdFile` to another file. The
-file has one `name:bcrypt-hash` line per user (`htpasswd -B`), mode 0640, owner root, group nginx.
-Its directory must exist: `hermes-web.nix` makes only its own. Without the file every request gets
-a 500, and the UI stays closed.
+**There is no login.** The `piabrota.openrig.web` block has only `enable` and `domain`. The vhost
+had basic auth before, against the dashboard's bcrypt file. The guardrails that stay are TLS, the
+daemon's browser boundary (Host and Origin must be the page's own name), and the rate limit.
 
 **The SSH tunnel stays as a fallback.** The port stays on loopback. On your computer, run:
 
@@ -177,27 +176,28 @@ page's own origin as an origin.
 it the ACME order fails on the deploy. Then change `piabrota.openrig.web.domain` and open a pull
 request.
 
-The vhost gives TLS from Let's Encrypt and HTTP basic auth, with the headers and the rate limit of
+The vhost gives TLS from Let's Encrypt, with the headers and the rate limit of
 `hermes-web.nix`. It proxies to `127.0.0.1:7433` with the WebSocket headers and a one-hour read
 timeout for the terminal. It opens no new port: nginx uses 80 and 443. When the vhost is on, the
 unit gets `OPENRIG_ALLOWED_HOSTS=<name>` and `OPENRIG_ALLOWED_ORIGINS=https://<name>`. The daemon's
 browser boundary for `/api/*` needs both: it refuses a Host or an Origin that it does not know.
-nginx hides the basic-auth header from the daemon.
+nginx sends no auth header to the daemon.
 
 **The risk.** The UI has a terminal for each seat, and it can type into the seats. The seats run
 without approval prompts (`OPENRIG_YOLO=1`). So whoever reaches the UI can run commands as the
-user `openrig`, with the Claude token of the seats in reach. Never expose it without auth.
+user `openrig`, with the Claude token of the seats in reach. The owner opened the page without a
+login on 2026-12-04 and accepted this risk on this box.
 
 **The terminal has no token here.** The daemon asks for a terminal bearer token only on a bind that
 is not loopback or tailnet, or when `OPENRIG_TERMINAL_BEARER_TOKEN` is set (read from the source of
 0.7.7, not tested). The unit sets neither. So the gate of the terminal is the SSH tunnel, or the
-basic auth of nginx plus the browser boundary. A local user on the box who can reach port 7433 can
+open vhost plus the browser boundary. A local user on the box who can reach port 7433 can
 also use the API (see "The CLI needs no state file"). A token does not fit the vhost: the UI sends it
-as an `Authorization` header, and the header of the basic auth uses the same name. The unit
+as an `Authorization` header, the only auth header the page uses. The unit
 rewrites `/var/lib/openrig-secrets/.env` at each start, so a token cannot live there. Do not write
 a token value in this repository.
 
-**Not proved.** A browser session, the certificate, the login and the real unit. The smoke test ran
+**Not proved.** A browser session, the certificate and the real unit. The smoke test ran
 the built daemon on a scratch port.
 
 ## Limits
@@ -338,7 +338,7 @@ exists.
 
 ## Runtimes
 
-A runtime is what a seat runs. OpenRig 0.7.26 has six (`claude-code`, `codex`, `pi`, `omp`,
+A runtime is what a seat runs. OpenRig 0.7.28 has six (`claude-code`, `codex`, `pi`, `omp`,
 `terminal`, `stub`) and community harnesses. [`RUNTIMES.md`](RUNTIMES.md) compares them: features,
 pros, cons, a spec line, credentials, permission mapping, state and the status on this box.
 
@@ -645,7 +645,7 @@ acceptance of the file. `rig spec validate` and `rig agent validate` passed on t
 daemon. The toolkit ran on this box: the numbers are in [`REELS.md`](REELS.md), "Measured numbers".
 ## What is not done
 
-- **No public web page without auth.** The daemon runs on loopback only. The public vhost (`rig.piabrota.art`) has TLS and basic auth (see "The web UI").
+- **The rig UI has no login.** The daemon runs on loopback only. The public vhost (`rig.piabrota.art`) has TLS and no basic auth, the owner's order of 2026-12-04 (see "The web UI").
 - **No `rig setup`.** It installs tools and edits `~/.tmux.conf`. The deny list blocks it.
 - **No herdr, no remote hosts.** `rig host`, `rig up --host` and pairing are blocked.
 - **No Codex seat.** Codex is not installed. A Claude Code seat exists only in the port rig and the

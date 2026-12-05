@@ -11,7 +11,7 @@ diz o que existe hoje e o que ainda não rodou. O guia completo é
 
 Um rig, o `piabrota-dev`, com dois seats no `omp`: o `dev-builder` e o `dev-reviewer`. O OpenRig roda
 na `piabrota2` como a unidade `openrig` (só no loopback, `MemoryMax=2G`). A interface dele está em
-rig.piabrota.art, atrás de basic auth. O Hermes comanda o rig com a CLI `rig` e com a skill
+rig.piabrota.art, em TLS e sem login. O Hermes comanda o rig com a CLI `rig` e com a skill
 `hermes-rig`. A figura está em [Arquitetura](Arquitetura).
 
 ## As etapas
@@ -28,7 +28,7 @@ rig.piabrota.art, atrás de basic auth. O Hermes comanda o rig com a CLI `rig` e
 
 ## O estado de hoje
 
-- O OpenRig 0.7.26 roda na `piabrota2`, e a interface está ligada.
+- O OpenRig 0.7.28 roda na `piabrota2`, e a interface está ligada.
 - O rig está especificado em `openrig/specs/rigs/piabrota-dev/rig.yaml`. Os dois seats rodam sem pedir
   aprovação (`permission_policy: builtin:yolo`, decisão do dono). Eles usam a assinatura do Claude do
   dono.
@@ -59,7 +59,7 @@ Os passos 2 a 5 vão rodar assim. Eles ainda não rodaram.
   `omp.yml` nega `git push`, `gh` e `sudo`.
 - Nenhum segredo numa spec, numa tarefa ou numa mensagem.
 - No máximo dois seats ao mesmo tempo.
-- A interface fica atrás de basic auth e TLS. Ela tem um terminal para cada seat: veja
+- A interface fica atrás de TLS, sem login. Ela tem um terminal para cada seat: veja
   [Operação](Operacao).
 
 ## O que vem depois, e o que não está provado

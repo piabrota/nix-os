@@ -312,10 +312,11 @@ rec {
   ];
 
   # The services piabrota2 serves on their own names (README.md, "Addresses", 2026-11-06). The site
-  # links them from design A; the mockups do not draw them. `access` is public or login (the Hermes
-  # dashboard's basic-auth file). Their marks are drawn in site/src/piabrota_site/marks.gleam.
+  # links them from design A; the mockups do not draw them. `access` is public or login: every
+  # service here is public now; the owner opened the OpenRig UI without a login (2026-12-04).
+  # Their marks are drawn in site/src/piabrota_site/marks.gleam.
   services = [
-    { name = "openrig"; label = "OpenRig"; host = "rig.piabrota.art"; access = "login"; blurb = "The web UI of OpenRig, the software factory's engine: the builder and reviewer seats, and their terminals."; }
+    { name = "openrig"; label = "OpenRig"; host = "rig.piabrota.art"; access = "public"; blurb = "The web UI of OpenRig, the software factory's engine: the builder and reviewer seats, and their terminals."; }
     { name = "metrics"; label = "metrics"; host = "metrics.piabrota.art"; access = "public"; blurb = "Processes, memory and vCPU of both hosts, read every 10 seconds."; }
     { name = "room"; label = "room"; host = "room.piabrota.art"; access = "public"; blurb = "piabrota/room: a 3D room with camera shots, a VCR, a window on Rio and piabrota RADIO."; }
     { name = "grid"; label = "▲ grid"; host = "grid.piabrota.art"; access = "public"; blurb = "The room's tenth view on its own name: the Brazilian coast on triangles, with 24 h of sea and its temperature."; }

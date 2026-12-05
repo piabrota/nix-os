@@ -54,10 +54,10 @@ here: [`docs/LOCO.md`](https://github.com/piabrota/nix-os/blob/main/docs/LOCO.md
 
 ## OpenRig and the rig UI
 
-The OpenRig web UI is at [rig.piabrota.art](https://rig.piabrota.art/). The login is the same as for
-the Hermes dashboard (basic auth). Take care: its terminal types into the seats, and the seats run
-without approval prompts. Whoever reaches the UI runs commands as the user `openrig`. Never open the
-UI without auth.
+The OpenRig web UI is at [rig.piabrota.art](https://rig.piabrota.art/). It has no login: the owner
+opened it without basic auth (2026-12-04). Take care: its terminal types into the seats, and the seats run
+without approval prompts. Whoever reaches the UI runs commands as the user `openrig`. The page is
+open to the internet, guarded only by TLS, the daemon's browser boundary and the rate limit.
 
 If the address does not open, use the SSH tunnel. On your computer, run:
 

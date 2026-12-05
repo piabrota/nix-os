@@ -235,30 +235,11 @@ hermes-lcm and the memory providers (too heavy for 1 GB, or a server or a cloud)
 that needs Node, a paid API or a web dashboard, or has no licence. Nothing on the list covers
 Brazilian alerts, bathing water or ocean science: those are piabrota's own skills to write.
 
-## dsh, the coding worker on DeepSeek Flash
-
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`, MIT; the nixpkgs
-`deepseek-harness`) is DeepSeek's own coding agent. While the model is `deepseek-v4.1-flash` (the
-default), Hermes hands it every task that writes or reviews code through the `hermes-dsh` skill.
-The wrapper is `dshWrapped` (`dsh/wrapper.nix`): it points dsh at the OpenCode Go route
-`https://opencode.ai/inference/go/openai/v1`, model `deepseek-v4.1-flash`, reasoning `high`, moves
-`OPENCODE_GO_API_KEY` to `OPENCODE_API_KEY`, and gives it a read-only profile patch built from
-`hermes/dsh-append-system.md`. The task files are in `/var/lib/hermes/workspace/dsh-tasks/`; the
-console is `dsh-run`, with `dsh-stream` turning its JSON events into chat lines. A run takes about
-300 MiB and lives at most 35 minutes.
-
-DSH runs under its own `workspace-write` sandbox and `--approval-policy never`; the task rules
-carry the prohibitions (no commit, push, `gh`, install, `sudo`, secrets). Unlike omp, DSH has no
-omp-style bash deny list: Hermes's deny list sees only the outer `dsh` command, so the sandbox and
-the task rules are the guardrail. The procedure is `hermes/skills/hermes-dsh/SKILL.md`. The model,
-reasoning and provider are in `dsh/wrapper.nix`; a change there is a deploy.
-
-## omp, the coding worker on the other models
+## omp, the coding worker
 
 [oh-my-pi](https://github.com/can1357/oh-my-pi) (omp, MIT, Stencil Labs, a fork of Mario Zechner's
-Pi) is a terminal coding agent on Bun with Rust natives. When the model is not
-`deepseek-v4.1-flash`, Hermes hands it every task that writes or reviews code through the
-`hermes-omp` skill (`hermes/skills/hermes-omp/SKILL.md`, the third `skills.external_dirs` entry):
+Pi) is a terminal coding agent on Bun with Rust natives. Hermes hands it every task that writes or
+reviews code through the `hermes-omp` skill (`hermes/skills/hermes-omp/SKILL.md`, the third `skills.external_dirs` entry):
 Hermes makes a `hermes/*` branch, writes the task to a file in
 `/var/lib/hermes/workspace/omp-tasks/`, runs `omp -p --max-time 15m` in the working tree, reads
 the diff, and then commits, pushes and opens the pull request itself. omp never pushes. How to see
@@ -323,7 +304,7 @@ Without the secrets file, activation only warns (`cannot read environmentFile`) 
 starts with no platform, running only the scheduled jobs. A deploy never fails because of it.
 
 1. On piabrota2, run `sudo -u hermes -H nix run github:NixOS/nixpkgs/nixos-unstable#qwen-code`. In Qwen Code, open `/auth`, choose Qwen Account with Subscription, and sign in with the Qwen Plus account. Confirm the Qwen token helper works without printing its token: `sudo -u hermes -H piabrota qwen-plus-token >/dev/null`. If the subscription login expires or is missing, repeat this sign-in. Keep the
-   OpenCode Go key too: the omp wrapper and dsh coding worker still use it. Keep the Claude token
+   OpenCode Go key too: the omp wrapper still uses it. Keep the Claude token
    too if it is already in the file: the omp wrapper and the seats of openrig.nix still read it.
 2. Sign in to Codex for the fallback, as the `hermes` user: `sudo -u hermes -H hermes auth add openai-codex --type oauth`. Confirm it appears in `sudo -u hermes -H hermes auth list`. Hermes includes the provider; no Codex binary is needed. Without this login, Qwen remains the only available model route.
 3. Make a bot on the platform you want. On Telegram: talk to
