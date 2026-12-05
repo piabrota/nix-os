@@ -379,6 +379,9 @@ in
       default = "qwen3.8-flash";
       base_url = "";
       api_mode = "chat_completions";
+      # The custom endpoint does not publish model metadata to Hermes. Pin Qwen Flash's
+      # documented one-million-token context so compression is based on its real window.
+      context_length = 1000000;
     };
     settings.agent.reasoning_effort = "medium";
     settings.agent.reasoning_overrides."gpt-6-luna" = "low";
@@ -399,12 +402,20 @@ in
     };
     # Leave room for tool output and repeated calls against the shared Qwen quota.
     settings.compression = {
-      threshold = 0.10;
-      threshold_tokens = 16000;
-      protect_last_n = 6;
+      threshold = 0.70;
+      threshold_tokens = 700000;
+      protect_last_n = 20;
       # Prune old tool results before compaction needs a model call.
-      proactive_prune_tokens = 12000;
+      proactive_prune_tokens = 48000;
       proactive_prune_min_result_chars = 3000;
+    };
+    # Compression is a separate auxiliary task: give it an explicit Qwen route and the same
+    # Codex-first fallback chain as conversations, so an expired Qwen token cannot block compaction.
+    settings.auxiliary.compression = {
+      provider = "qwen-flash";
+      model = "qwen3.8-flash";
+      reasoning_effort = "low";
+      fallback_chain = qwenFallbacks;
     };
     # Give Qwen one retry when the provider reports a short reset. Longer resets still fail over.
     settings.fallback.min_switch_reset_seconds = 30;
