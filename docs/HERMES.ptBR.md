@@ -67,12 +67,15 @@ assinatura. A pesquisa de cada chave no commit fixado está em
 |---|---|---|
 | `fallback_providers` (principal e `delegation`) | GPT-6 Luna pelo Codex, depois Muse Spark 1.3 Contributor pelo OpenCode Go | Entre no Codex como usuário `hermes` com `hermes auth add openai-codex --type oauth`. O Hermes inclui esse provedor e dispensa o binário do Codex. |
 | `model.default` | `qwen3.8-flash` (`qwen-flash`) | Raciocínio médio nas conversas. |
+| `model.context_length` | 1.000.000 | O endpoint compatível com OpenAI do Qwen não fornece metadados do modelo ao Hermes; fixe a janela documentada de um milhão de tokens para que a compactação use o limite real. |
 | `delegation.model`, `auxiliary.goal_judge` | `qwen3.8-flash` (`qwen-flash`) | Use o Qwen Flash para delegação de leitura e para o juiz de objetivos. O Hermes deriva os títulos de sessão sem chamar o modelo. |
 | `delegation` | até 2 filhos, 50 iterações cada, um nível | Pouca ramificação, para uma vCPU e a cota. |
 | `agent.max_turns`, `tool_loop_guardrails.hard_stop_enabled` | 60, ligado | Um limite por execução e uma parada firme em laços de ferramentas. |
 | `agent.api_max_retries`, `fallback.min_switch_reset_seconds` | 1, 30 s | Permite uma nova tentativa. O Hermes pode continuar no Qwen Flash quando o provedor informa que a cota volta em menos de 30 segundos. |
 | `goals.max_turns` | 6 (padrão 20) | O `/goal` é o loop Ralph do Hermes: ele continua uma tarefa sozinho até o juiz dizer que acabou. Cada turno pode usar até 60 chamadas ao modelo, então 6 turnos mantêm um objetivo dentro da cota; o `/goal resume` dá mais 6. |
-| `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0,10, 16.000, 6 | Inicia a compactação mais cedo e protege menos mensagens recentes para reduzir o espaço das saídas antigas de ferramentas. O gatilho não limita o tamanho final da chamada nem o total de tokens por minuto. A partir de 12.000 tokens, o Hermes pode reduzir saídas antigas de ferramentas sem chamar um modelo. |
+| `compression.threshold`, `compression.threshold_tokens`, `compression.protect_last_n` | 0,70, 700.000, 20 | Compacta aos 70% da janela fixada, limitado a 700.000 tokens. O limite anterior de 16.000 tokens ficava abaixo do prompt registrado, de 44.000 tokens, e causava tentativas repetidas sem redução útil. Mantém as últimas 20 mensagens. |
+| `auxiliary.compression` | Qwen Flash com raciocínio baixo; Codex Luna e depois OpenCode Go como alternativas | Um token Qwen expirado não bloqueia os resumos; a tarefa separada de compactação usa a mesma ordem de alternativas das conversas. |
+| `compression.proactive_prune_tokens` | 48.000 | Só reduz resultados antigos de ferramentas quando há histórico suficiente para recuperar, evitando tentativas repetidas sem efeito. |
 | `tool_output` | 12.000 / 300 / 500 | Limita a saída do terminal a 12.000 bytes e a leitura de arquivos a 300 linhas por página, com 500 caracteres por linha. Assim, as próximas chamadas levam menos saídas de ferramentas. |
 | `prompt_caching.cache_ttl` | `auto` | 1 h no chat (as pessoas pausam), 5 min no cron e nos subagentes. |
 | `mcp.auto_reload_on_config_change` | desligado | Mudar a configuração não recarrega os servidores MCP (o que derrubaria o cache do prompt); só um deploy muda a configuração. |
@@ -293,14 +296,15 @@ ou as skills `pirsig-notes:smart-notes` e `pirsig-videos:video-indexer` precisa 
 Sem o arquivo de segredos, a ativação só avisa (`cannot read environmentFile`) e o gateway sobe sem
 plataforma nenhuma, rodando só as tarefas agendadas. Um deploy nunca falha por isso.
 
-1. Na piabrota2, rode `sudo -u hermes -H nix run github:NixOS/nixpkgs/nixos-unstable#qwen-code`. No Qwen Code, abra `/auth`, selecione Qwen Account with Subscription e entre na conta Qwen Plus.
+1. Na piabrota2, rode `sudo -u hermes -H nix run github:NixOS/nixpkgs/nixos-unstable#qwen-code`. No Qwen Code, abra `/auth`, selecione Qwen Account with Subscription e entre na conta Qwen Plus. Confirme que o helper funciona sem imprimir o token: `sudo -u hermes -H piabrota qwen-plus-token >/dev/null`. Se o login da assinatura expirar ou sumir, entre novamente.
    Guarde também a chave do OpenCode Go: o wrapper do omp ainda a usa.
    Guarde também o token do Claude se ele já está no arquivo: o wrapper do omp e as cadeiras do
    openrig.nix ainda o leem.
-2. Crie um bot na plataforma que você quer. No Telegram: fale com o
+2. Entre no Codex como usuário `hermes` para habilitar a alternativa: `sudo -u hermes -H hermes auth add openai-codex --type oauth`. Confirme que aparece em `sudo -u hermes -H hermes auth list`. O Hermes já inclui o provedor; não precisa instalar o binário Codex. Sem esse login, o Qwen será a única rota de modelo disponível.
+3. Crie um bot na plataforma que você quer. No Telegram: fale com o
    [@BotFather](https://t.me/BotFather), `/newbot`, e guarde o token. Seu ID numérico vem do
    [@userinfobot](https://t.me/userinfobot).
-3. Na máquina, escreva o arquivo (cole as linhas e termine com Ctrl-D):
+4. Na máquina, escreva o arquivo (cole as linhas e termine com Ctrl-D):
 
    ```console
    ssh h0ffmann@hermes.piabrota.art
@@ -316,7 +320,7 @@ plataforma nenhuma, rodando só as tarefas agendadas. Um deploy nunca falha por 
    `SLACK_APP_TOKEN` e `SLACK_ALLOWED_USERS` (os nomes vêm do `.env.example` do projeto). Sem uma
    lista de usuários permitidos, o gateway recusa todo mundo (`GATEWAY_ALLOW_ALL_USERS` é `false`
    por padrão).
-4. Quem copia esse arquivo para o `.env` do Hermes é a ativação do sistema, não o serviço. Rode a
+5. Quem copia esse arquivo para o `.env` do Hermes é a ativação do sistema, não o serviço. Rode a
    ativação de novo e reinicie:
 
    ```console
