@@ -965,5 +965,27 @@ pub fn main() -> Nil {
       ),
       repos(read("../data/orgs.tsv")),
     )
-  write("../src/ww3_gpu_site/content.gleam", text)
+  let full_timings =
+    tsv_rows(read("../data/full-model-timing.tsv"), "build")
+    |> list.filter_map(fn(cells) {
+      case cells {
+        [build, median, speedup, ..] ->
+          Ok(
+            "#("
+            <> lit(build)
+            <> ", "
+            <> lit(median)
+            <> ", "
+            <> lit(speedup)
+            <> ")",
+          )
+        _ -> Error(Nil)
+      }
+    })
+  write(
+    "../src/ww3_gpu_site/content.gleam",
+    text
+      <> "\n"
+      <> items("full_timings", "#(String, String, String)", full_timings),
+  )
 }

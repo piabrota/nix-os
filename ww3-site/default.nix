@@ -7,15 +7,15 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs }:
 let
-  rev = "3a708028847924d5ff7411d7aa1cbab5152083be";
+  rev = "55752e95d974db9dead1d60d2e9ad9b0ccca724d";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1012;
+  commits = 1170;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-HwwrP+Y621yXnJyygs9JBjCLE7eaDbl7tZ1VumhEQgQ=";
+    hash = "sha256-joZS0cMMn+YRPGYy2IWx11WkeK9jpxMff83V7ypkw0E=";
   };
   # Every hex package either manifest.toml locks, at its checksum, so the build runs offline.
   hex = dir: map
@@ -84,6 +84,10 @@ stdenvNoCC.mkDerivation {
     # ww3-gpu's llms.txt (https://llmstxt.org), byte for byte, at /llms.txt; a pin before the
     # commit that added it has none.
     if [ -f $tree/llms.txt ]; then cp $tree/llms.txt $out_dir/llms.txt; fi
+    if [ -f "$tree/site/data/full-model-timing.tsv" ]; then
+      mkdir -p "$out_dir/bench"
+      cp "$tree/docs/media/full-model-timing.png" "$out_dir/bench/"
+    fi
     # The Archify figures the page shows, the PNGs committed in ww3-gpu, byte for byte.
     mkdir -p $out_dir/archify
     for slug in $(sed -n 's/^\([a-z0-9-]*\)\t.*/\1/p' $tree/docs/archify/dark.tsv); do

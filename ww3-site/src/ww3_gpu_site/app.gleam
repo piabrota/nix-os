@@ -79,6 +79,7 @@ pub fn view(l: String) -> Element(msg) {
       research(l),
       numbers(l),
       tools(l),
+      full_timing(l),
       figures(l),
       port(l),
       records(
@@ -401,10 +402,17 @@ fn figure(l: String, f: Figure) -> Element(msg) {
   ])
 }
 
+fn is_full_timing_figure(f: Figure) -> Bool {
+  string.starts_with(f.slug, "ww3-full-case-")
+}
+
 fn figures(l: String) -> Element(msg) {
   section("figures", t(l, "figures.title"), [
     p(t(l, "figures.about")),
-    ..list.map(content.figures, figure(l, _))
+    ..list.map(
+      list.filter(content.figures, fn(f) { !is_full_timing_figure(f) }),
+      figure(l, _),
+    )
   ])
 }
 
@@ -496,6 +504,46 @@ fn report(l: String, r: Report, rows: List(Bench)) -> Element(msg) {
       html.tbody([], list.map(rows, step(l, _))),
     ]),
   ])
+}
+
+fn full_timing(l: String) -> Element(msg) {
+  case content.full_timings {
+    [] -> element.none()
+    rows ->
+      section("full-timing", t(l, "full_timing.title"), [
+        p(t(l, "full_timing.about")),
+        html.ul(
+          [],
+          list.map(rows, fn(row) {
+            let #(build, median, speedup) = row
+            html.li([], [
+              html.text(build <> " · "),
+              html.strong([], [html.text(median <> " s")]),
+              html.text(" · " <> speedup),
+            ])
+          }),
+        ),
+        html.figure([], [
+          html.div([attribute.class("drawing")], [
+            html.img([
+              attribute.src(up(l) <> "bench/full-model-timing.png"),
+              attribute.alt(t(l, "full_timing.chart")),
+              attribute.attribute("loading", "lazy"),
+            ]),
+          ]),
+        ]),
+        html.p([], [
+          a(
+            blob <> "docs/WW3_FULL_MODEL_TIMING_202612.md",
+            t(l, "full_timing.method"),
+          ),
+        ]),
+        ..list.map(list.filter(content.figures, is_full_timing_figure), figure(
+          l,
+          _,
+        ))
+      ])
+  }
 }
 
 /// The reports with a benchmark get their table; the others are one paragraph of links, since
