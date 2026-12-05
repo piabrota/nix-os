@@ -1,4 +1,4 @@
-# The forecast experiments use durable PostgreSQL metadata and local MLflow artifacts.
+# Local PostgreSQL stores MLflow metadata; Supabase stores the wave archive.
 { config, lib, pkgs, utils, ... }:
 let
   # The nixpkgs MLflow source build lacks the compiled tracking UI.
@@ -34,6 +34,9 @@ let
   marolaSite = config.piabrota.marolaSite;
   windEnabled = marolaSite.enable && (marolaSite.package.windRefresh or false);
   windFile = "/var/lib/marola-wind/latest.json";
+  waveSupabase = marolaSite.enable && (marolaSite.package.waveSupabase or false);
+  waveService = "/etc/marola/wave-pg-service.conf";
+  waveRoot = "/var/lib/marola-waves";
 in
 {
   options.piabrota.mlflow.enable = lib.mkEnableOption "MLflow experiment tracking";
@@ -49,7 +52,7 @@ in
       enable = true;
       package = pkgs.postgresql_17;
       settings = {
-        # PGX already uses TCP 5432. MLflow authenticates over a Unix socket with peer auth.
+        # PGX already uses TCP 5432. MLflow uses a local Unix socket.
         listen_addresses = lib.mkForce "";
         max_connections = 20;
         shared_buffers = "32MB";
@@ -61,33 +64,44 @@ in
       }];
     };
 
-    systemd.services.marola-wave-sync = lib.mkIf config.piabrota.marolaSite.enable {
+    systemd.services.marola-wave-sync = lib.mkIf marolaSite.enable {
       description = "Register and publish Marola wave forecasts";
       requires = [ "mlflow.service" ];
       after = [ "mlflow.service" "network-online.target" ];
       wants = [ "network-online.target" ];
-      path = [ pkgs.git ];
-      environment.GIT_TERMINAL_PROMPT = "0";
+      path = lib.optional (!waveSupabase) pkgs.git;
+      environment = lib.optionalAttrs (!waveSupabase) { GIT_TERMINAL_PROMPT = "0"; };
+      unitConfig.ConditionPathExists = lib.mkIf waveSupabase waveService;
       serviceConfig = {
         Type = "oneshot";
+        LoadCredential = lib.mkIf waveSupabase "wave-pg-service:${waveService}";
+        Environment = lib.mkIf waveSupabase "PGSERVICEFILE=%d/wave-pg-service";
         User = "marola";
         Group = "marola";
         UMask = "0022";
-        ExecStart = lib.concatStringsSep " " [
-          "${config.piabrota.marolaSite.package}/bin/marola-tools wave-sync"
+        ExecStart = utils.escapeSystemdExecArgs ([
+          "${marolaSite.package}/bin/marola-tools"
+        ] ++ (if waveSupabase then [
+          "wave-publish"
+          "service=marola-wave"
+        ] else [
+          "wave-sync"
           "https://github.com/marola-dev/marola-site.git"
+        ]) ++ [
           "http://127.0.0.1:5000"
-          "/var/lib/marola-waves /var/lib/marola-waves/.sync-private marola-wave"
-        ];
+          waveRoot
+          "${waveRoot}/.sync-private"
+          "marola-wave"
+        ]);
         TimeoutStartSec = "5min";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectSystem = "strict";
         ProtectHome = true;
-        ReadWritePaths = [ "/var/lib/marola-waves" ];
+        ReadWritePaths = [ waveRoot ];
       };
     };
-    systemd.timers.marola-wave-sync = lib.mkIf config.piabrota.marolaSite.enable {
+    systemd.timers.marola-wave-sync = lib.mkIf marolaSite.enable {
       description = "Check for new Marola wave forecasts";
       wantedBy = [ "timers.target" ];
       timerConfig = {
