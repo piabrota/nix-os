@@ -15,7 +15,7 @@
 | `site.nix` | O site estático de `site/` (Gleam e Lustre, pré-renderizado no build; a VPS recebe só o HTML e o CSS) em www.piabrota.art, por HTTP e HTTPS; `piabrota.art` redireciona para o `www`. |
 | `pgx.nix` | O [PGX](https://pgx.dev), um banco compatível com Postgres em um processo, no lugar de um servidor PostgreSQL ou do Docker, para a próxima carga que precisar de Postgres (hoje nada o usa). Só para dado que dá para refazer; o dado dos apps fica no SQLite. Veja [`docs/PGX.ptBR.md`](https://github.com/piabrota/nix-os/blob/main/docs/PGX.ptBR.md). |
 | `hermes.nix` | O [Hermes Agent](https://github.com/NousResearch/hermes-agent), o agente da Nous Research, pelo módulo NixOS do flake dele: um serviço isolado que responde em plataformas de chat, com o Claude pela assinatura do dono; os segredos ficam na máquina. Veja [Hermes](Hermes). |
-| `openrig.nix` | O [OpenRig](https://github.com/mvschwarz/openrig), um painel de controle para um time de agentes de código, na KVM 4, com a interface em rig.piabrota.art atrás de basic auth. É o motor da [fábrica de software](Fabrica): um seat builder e um seat reviewer, ambos no `omp`, que o Hermes opera. Veja [`docs/OPENRIG.md`](https://github.com/piabrota/nix-os/blob/main/docs/OPENRIG.md) (em inglês). |
+| `openrig.nix` | O [OpenRig](https://github.com/mvschwarz/openrig), um painel de controle para um time de agentes de código, na KVM 4, com a interface em rig.piabrota.art, aberta sem login. É o motor da [fábrica de software](Fabrica): um seat builder e um seat reviewer, ambos no `omp`, que o Hermes opera. Veja [`docs/OPENRIG.md`](https://github.com/piabrota/nix-os/blob/main/docs/OPENRIG.md) (em inglês). |
 | `kubesolo-purge.nix` | Um oneshot que limpa uma instalação antiga da máquina, uma vez. Uma pessoa o apaga depois. |
 
 ## Do pull request à VPS
@@ -34,7 +34,7 @@ geração nova, e o GRUB guarda as cinco últimas.
 
 ## As figuras
 
-![Duas máquinas: o navegador de um visitante consulta o DNS da Porkbun, cujos registros A mandam o www.piabrota.art para a VPS 1 (KVM 1), que serve o site, /hermes, /figures e o app Loco /notes, e o hermes.piabrota.art e o rig.piabrota.art para a VPS 2 (KVM 4); lá, o painel com basic auth divide o estado com o gateway hermes-agent, que comanda a unidade openrig com os dois seats omp; a interface do OpenRig, também com basic auth, faz proxy para o openrig; o gateway faz polling nas conversas do dono no Telegram e no Discord.](img/pt/two-hosts.png)
+![Duas máquinas: o navegador de um visitante consulta o DNS da Porkbun, cujos registros A mandam o www.piabrota.art para a VPS 1 (KVM 1), que serve o site, /hermes, /figures e o app Loco /notes, e o hermes.piabrota.art e o rig.piabrota.art para a VPS 2 (KVM 4); lá, o painel com basic auth divide o estado com o gateway hermes-agent, que comanda a unidade openrig com os dois seats omp; a interface do OpenRig, sem login, faz proxy para o openrig; o gateway faz polling nas conversas do dono no Telegram e no Discord.](img/pt/two-hosts.png)
 
 Página interativa: <https://www.piabrota.art/figures/pt-BR/two-hosts/>
 

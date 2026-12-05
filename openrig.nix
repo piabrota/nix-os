@@ -4,7 +4,7 @@
 #
 # The daemon (openrig/package.nix) runs in the foreground on 127.0.0.1 only: no firewall port and no
 # ACME of its own. It serves the web UI of the package on that loopback port (`ui.enabled`).
-# `piabrota.openrig.web` adds an nginx vhost with TLS and basic auth in front of it; the option is off by
+# `piabrota.openrig.web` adds an nginx vhost with TLS in front of it; the option is off by
 # default. Its tmux server and every seat run inside this unit's cgroup, so
 # MemoryMax is one budget for all of them, and a restart of the unit ends them all. The seats run
 # `omp` from omp/wrapper.nix. With piabrota.openrig.waveForecaster.enable the seats of the port rig
@@ -334,22 +334,11 @@ in
       and the artist-3d seat: 3D shots rendered headless with Cycles on the CPU. About 3 GiB more
       closure; a render peaks near 0.5 GiB of memory (docs/REELS.md). Needs reels.enable'';
     web = {
-      enable = mkEnableOption "the web UI of OpenRig behind nginx, TLS and basic auth (docs/OPENRIG.md, \"The web UI\")";
+      enable = mkEnableOption "the web UI of OpenRig behind nginx and TLS (docs/OPENRIG.md, \"The web UI\")";
       domain = mkOption {
         type = types.str;
         example = "rig.piabrota.art";
         description = "The name nginx serves the UI on. Its DNS A record must point at the box before this is on, or the ACME order fails on the deploy.";
-      };
-      htpasswdFile = mkOption {
-        # A string, not a path: a path literal copies the file into the world-readable store.
-        type = types.str;
-        default = config.piabrota.hermesWeb.htpasswdFile;
-        defaultText = lib.literalExpression "config.piabrota.hermesWeb.htpasswdFile";
-        description = ''
-          The basic-auth users, one `name:bcrypt-hash` line each (`htpasswd -B`). The default is the
-          dashboard's file, so the same login opens both. Set a file of its own to give the UI its
-          own users: mode 0640, owner root, group nginx, in a directory that exists.
-        '';
       };
     };
   };
@@ -430,16 +419,16 @@ in
       text = builtins.toJSON claudeManagedSettings;
     };
 
-    # The web vhost. Same gate as hermes-web.nix: TLS from Let's Encrypt and HTTP basic auth against
-    # a bcrypt file on the box, outside the store. The UI can type into the seats, which run without
-    # approval prompts, so without the file every request gets a 500 and the UI stays closed. The
-    # file is the dashboard's by default (hermes-web.nix makes its directory).
+    # The web vhost. TLS from Let's Encrypt, like hermes-web.nix, but no basic auth: the owner
+    # opened rig.piabrota.art without a login (2026-12-04). The UI can type into the seats, which
+    # run without approval prompts, so whoever reaches the page can run commands as the user
+    # `openrig`. The daemon stays on loopback: only this vhost is public.
 
     services.nginx = mkIf cfg.web.enable {
       enable = true;
       recommendedTlsSettings = true;
       serverTokens = false;
-      # Slows a password guesser; the UI's polling stays within the burst.
+      # Slows scanners and floods; the UI's polling stays within the burst.
       appendHttpConfig = ''
         limit_req_zone $binary_remote_addr zone=openrig_web:1m rate=20r/s;
         map $http_origin $openrig_web_foreign_origin {
@@ -451,7 +440,6 @@ in
       virtualHosts.${cfg.web.domain} = {
         forceSSL = true;
         enableACME = true;
-        basicAuthFile = cfg.web.htpasswdFile;
         extraConfig = ''
           limit_req zone=openrig_web burst=100 nodelay;
           limit_req_status 429;
@@ -472,7 +460,7 @@ in
             recommendedProxySettings = false;
             # The daemon accepts the public name through OPENRIG_ALLOWED_HOSTS and the page's Origin
             # through OPENRIG_ALLOWED_ORIGINS (both set below), so Host and Origin pass unchanged. The
-            # basic-auth header stays in nginx: the daemon reads `Authorization` as a bearer token.
+            # nginx passes `Authorization` through: the daemon reads it as a bearer token.
             extraConfig = ''
               proxy_set_header Host $host;
               proxy_set_header Authorization "";

@@ -4,10 +4,8 @@ Portuguese: [HERMES-OMP.ptBR.md](HERMES-OMP.ptBR.md) (written first; this file m
 
 ## The rule
 
-When the model is not `deepseek-v4.1-flash`, every task that writes or reviews code, config or
-scripts goes through omp (oh-my-pi). On DeepSeek Flash (the default), the worker is
-[`dsh`](HERMES.md#dsh-the-coding-worker-on-deepseek-flash), DeepSeek's own harness. This document
-is the omp side. Hermes writes a task file and runs omp. Hermes reads the diff. Then Hermes
+Every task that writes or reviews code, config or scripts goes through omp (oh-my-pi), on every
+model. The default model is `deepseek-v4.1-flash`. This document is the omp side. Hermes writes a task file and runs omp. Hermes reads the diff. Then Hermes
 commits, pushes a `hermes/*` branch and opens the pull request.
 
 Hermes does not write code with its own file tools. omp never pushes and never calls `gh`.

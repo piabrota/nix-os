@@ -18,9 +18,9 @@ It is better than your own tools at large edits in a repository: exact edits, AS
 files at once. It uses the configured OpenCode Go model, so every run counts against the owner's
 limits.
 
-**On `deepseek-v4.1-flash` (the default), use `hermes-dsh` instead.** DSH is DeepSeek's own
-harness and uses the model's native tool and cache protocol. This skill is for the other models:
-when the owner changes the model, omp is the coding worker.
+**omp is the default coding worker on every model** (the default model is
+`deepseek-v4.1-flash`). The owner removed `dsh` from the box on 2026-12-04: omp runs every task
+that writes or reviews code, through its own wrapper and rules (`hermes/omp.yml`).
 
 `omp` on your PATH is a wrapper (piabrota/nix-os `hermes.nix`). Its rules are in a read-only file
 (`hermes/omp.yml`) that you and omp cannot change. omp cannot push, call `gh`, install packages,
@@ -30,10 +30,9 @@ the commit, the push and the pull request.
 
 ## When to use it
 
-Use omp for every task that writes or reviews code, config or scripts when the model is not
-`deepseek-v4.1-flash`: implement, fix, refactor, review a pull request or a diff. On DeepSeek
-Flash, `hermes-dsh` is the worker. The size of the change does not matter: a one-line fix goes
-through the worker too. Do not write code with your own file tools. You do the steps the worker
+Use omp for every task that writes or reviews code, config or scripts, on every model:
+implement, fix, refactor, review a pull request or a diff. The size of the change does not matter:
+a one-line fix goes through the worker too. Do not write code with your own file tools. You do the steps the worker
 cannot do: the branch, the commit, the push, the pull request, and a small slip you find in its
 diff (a blank line, a typo): fix it yourself and say so.
 

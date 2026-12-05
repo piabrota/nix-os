@@ -10,8 +10,8 @@ today and what has not run yet. The full guide is
 ## What it is
 
 One rig, `piabrota-dev`, with two seats on `omp`: `dev-builder` and `dev-reviewer`. OpenRig runs on
-`piabrota2` as the unit `openrig` (loopback only, `MemoryMax=2G`). Its UI is at rig.piabrota.art, behind
-basic auth. Hermes operates the rig with the `rig` CLI and the skill `hermes-rig`. The figure is on
+`piabrota2` as the unit `openrig` (loopback only, `MemoryMax=2G`). Its UI is at rig.piabrota.art, over TLS with no
+login. Hermes operates the rig with the `rig` CLI and the skill `hermes-rig`. The figure is on
 [Architecture](Architecture).
 
 ## The stages
@@ -28,7 +28,7 @@ basic auth. Hermes operates the rig with the `rig` CLI and the skill `hermes-rig
 
 ## The status today
 
-- OpenRig 0.7.26 runs on `piabrota2`, and its UI is on.
+- OpenRig 0.7.28 runs on `piabrota2`, and its UI is on.
 - The rig is specified in `openrig/specs/rigs/piabrota-dev/rig.yaml`. Both seats run without approval
   prompts (`permission_policy: builtin:yolo`, the owner's decision). They use the owner's Claude
   subscription.
@@ -59,7 +59,7 @@ Steps 2 to 5 will run this way. They have not run yet.
   `git push`, `gh` and `sudo`.
 - No secret in a spec, a task or a message.
 - At most two seats at the same time.
-- The UI is behind basic auth and TLS. It has a terminal for each seat: see [Operations](Operations).
+- The UI is behind TLS, with no login. It has a terminal for each seat: see [Operations](Operations).
 
 ## What is next, and what is not proved
 

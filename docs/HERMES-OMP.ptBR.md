@@ -4,10 +4,8 @@ English: [HERMES-OMP.md](HERMES-OMP.md) (este arquivo vem primeiro; o inglês é
 
 ## A regra
 
-Quando o modelo não é o `deepseek-v4.1-flash`, toda tarefa que escreve ou revisa código,
-configuração ou scripts passa pelo omp (oh-my-pi). No DeepSeek Flash (o padrão), o trabalhador é o
-[`dsh`](HERMES.ptBR.md#dsh-o-trabalhador-de-código-no-deepseek-flash), o harness do próprio
-DeepSeek. Este documento é o lado do omp. O Hermes escreve um arquivo de tarefa e roda o omp. O
+Toda tarefa que escreve ou revisa código, configuração ou scripts passa pelo omp (oh-my-pi), em
+todos os modelos. O modelo padrão é o `deepseek-v4.1-flash`. Este documento é o lado do omp. O Hermes escreve um arquivo de tarefa e roda o omp. O
 Hermes lê o diff. Depois o Hermes faz o commit, o push de um branch `hermes/*` e abre o pull
 request.
 

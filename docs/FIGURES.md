@@ -2,7 +2,7 @@
 
 The figures of the system, with how to read each one and what it leaves out. Each figure has an interactive page at `https://www.piabrota.art/figures/<name>/`.
 
-![Two hosts: a visitor's browser asks Porkbun DNS, whose A records send www.piabrota.art to VPS 1 (KVM 1), which serves the site, /hermes, /figures and the /notes Loco app, and hermes.piabrota.art and rig.piabrota.art to VPS 2 (KVM 4); there the dashboard behind basic auth shares its state with the hermes-agent gateway, which drives the openrig unit with its two omp seats; the OpenRig UI behind basic auth proxies to openrig; the gateway polls the owner's Telegram and Discord chats.](img/two-hosts.png)
+![Two hosts: a visitor's browser asks Porkbun DNS, whose A records send www.piabrota.art to VPS 1 (KVM 1), which serves the site, /hermes, /figures and the /notes Loco app, and hermes.piabrota.art and rig.piabrota.art to VPS 2 (KVM 4); there the dashboard behind basic auth shares its state with the hermes-agent gateway, which drives the openrig unit with its two omp seats; the OpenRig UI, with no login, proxies to openrig; the gateway polls the owner's Telegram and Discord chats.](img/two-hosts.png)
 
 Interactive page: <https://www.piabrota.art/figures/two-hosts/>
 
@@ -24,11 +24,11 @@ piabrota. The rig `piabrota-dev` has two seats on `omp`: a builder and a reviewe
 write the change and the reviewer will check it. Hermes routes the task and checks the result, then
 opens the pull request on a `hermes/*` branch. A human merges, always, and the merge deploys.
 
-**Status today.** OpenRig 0.7.26 runs on KVM 4. The rig is specified and the UI is on. The seats are
+**Status today.** OpenRig 0.7.28 runs on KVM 4. The rig is specified and the UI is on. The seats are
 idle: no task has gone through the builder and reviewer loop. Today Hermes makes a pull request by
 running `omp` itself (skill `hermes-omp`). The guardrails stay: humans merge, the deny list and
 `hermes/omp.yml` apply, no secret goes in a spec or a task, at most two seats run at once, and the UI
-is behind basic auth and TLS.
+is behind TLS, with no login.
 
 ![The software factory: the owner sends a task to Hermes on VPS 2; Hermes sends it to the builder seat of the OpenRig rig piabrota-dev, which delegates its diff to the reviewer seat, and the verdict goes back to Hermes; Hermes commits, pushes a hermes/* branch and opens a pull request on GitHub; a human merges it, always; deploy.yml then deploys the two VPSs with deploy-rs and magic rollback.](img/software-factory.png)
 
