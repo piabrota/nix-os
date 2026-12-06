@@ -55,7 +55,7 @@ ORDER BY run_init DESC;
 ```
 
 Use the MLflow experiment `marola-wave` to check the finished run named
-`<run_init>/ww3-gpu/global-1deg` and inspect its grid index and forecast steps.
+`<run_init>/ww3-gpu/global-0p25` and inspect its 0.25° grid index, forecast steps and original GFS forcing inputs.
 The publisher registers these artifacts before replacing the served manifest.
 Supabase manages archive backups according to the project's plan. MLflow
 metadata and artifacts remain on piabrota2 and use a separate backup path.
