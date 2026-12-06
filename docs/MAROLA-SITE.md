@@ -26,8 +26,8 @@ contract: read it before you change one.
 ## Global wave forecasts in MLflow
 
 After deploying the site pin that supplies `waveGlobalMlflow`, dispatch
-**Global Marola Wave forecast** on the site repository while supervising
-piabrota3. Download the successful run's `marola-global-wave` artifact
+**Global Marola Wave forecast** on the site repository. It runs unattended
+on piabrota3. Download the successful run's `marola-global-wave` artifact
 into a fresh directory.
 
 ```sh
