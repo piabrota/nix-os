@@ -143,6 +143,36 @@ in
       };
     }));
 
+    systemd.services.marola-wave-global = lib.mkIf
+      (config.piabrota.marolaSite.enable && (config.piabrota.marolaSite.package.waveGlobalMlflow or false))
+      {
+        description = "Archive the staged global Marola wave forecast in MLflow and publish it";
+        requires = [ "mlflow.service" ];
+        after = [ "mlflow.service" ];
+        unitConfig.ConditionPathExists = "/var/lib/marola-waves/.sync-private/global-inbox/latest.json";
+        serviceConfig = {
+          Type = "oneshot";
+          User = "marola";
+          Group = "marola";
+          UMask = "0022";
+          ExecStart = utils.escapeSystemdExecArgs [
+            "${config.piabrota.marolaSite.package}/bin/marola-tools"
+            "wave-sync-global"
+            "/var/lib/marola-waves/.sync-private/global-inbox"
+            "http://127.0.0.1:5000"
+            "/var/lib/marola-waves"
+            "/var/lib/marola-waves/.sync-private"
+            "marola-wave"
+          ];
+          TimeoutStartSec = "15min";
+          NoNewPrivileges = true;
+          PrivateTmp = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          ReadWritePaths = [ "/var/lib/marola-waves" ];
+        };
+      };
+
     systemd.services.mlflow = {
       description = "MLflow experiment tracking";
       wantedBy = [ "multi-user.target" ];
