@@ -84,6 +84,10 @@ stdenvNoCC.mkDerivation {
     # ww3-gpu's llms.txt (https://llmstxt.org), byte for byte, at /llms.txt; a pin before the
     # commit that added it has none.
     if [ -f $tree/llms.txt ]; then cp $tree/llms.txt $out_dir/llms.txt; fi
+    if [ -f "$tree/site/data/full-model-timing.tsv" ]; then
+      mkdir -p "$out_dir/bench"
+      cp "$tree/docs/media/full-model-timing.png" "$out_dir/bench/"
+    fi
     # The Archify figures the page shows, the PNGs committed in ww3-gpu, byte for byte.
     mkdir -p $out_dir/archify
     for slug in $(sed -n 's/^\([a-z0-9-]*\)\t.*/\1/p' $tree/docs/archify/dark.tsv); do
