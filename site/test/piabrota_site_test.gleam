@@ -310,13 +310,13 @@ pub fn marola_embed_test() {
   )
 }
 
-// The metrics page has no login, so design A says `public`; the OpenRig UI keeps its login.
+// The metrics page and the OpenRig UI are public in the current vhost configuration.
 pub fn metrics_public_test() {
   let assert Ok(metrics) =
     list.find(data.services, fn(s) { s.name == "metrics" })
   assert metrics.access == "public"
   let assert Ok(rig) = list.find(data.services, fn(s) { s.name == "openrig" })
-  assert rig.access == "login"
+  assert rig.access == "public"
 }
 
 // Only a project in the org's own repository, named like it, has commit counts: not hermes (a card
