@@ -72,7 +72,8 @@ rec {
       owner = "h0ffmann";
       logo = "https://raw.githubusercontent.com/piabrota/nix-os/fedbbf01da5b9d2a8395a3f6c008cbb6491dec1d/ww3-site/static/favicon.svg";
       lane = "company";
-      blurb = "A bit-for-bit GPU port of WAVEWATCH III, the wave model, in C++, built by agentic coding and agentic research. Release v0.2.0 on 2026-11-11.";
+      # First-member timing record: h0ffmann/ww3-gpu@985c1f7, docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md.
+      blurb = "WAVEWATCH III on Kokkos and CUDA. On the first 24-hour wind member, the RTX 4090 took 6.020 s versus 75.020 s for 32-thread NOAA OpenMP (12.46×, median of three runs). Full ensemble and strict regtests pending.";
       lang = "C++, Shell, Python";
       licence = "MIT";
       pushed = "2026-11-11";
