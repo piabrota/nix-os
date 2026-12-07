@@ -77,6 +77,7 @@ pub fn view(l: String) -> Element(msg) {
     meta(l),
     html.div([attribute.class("content")], [
       research(l),
+      benchmark(l),
       numbers(l),
       tools(l),
       figures(l),
@@ -312,6 +313,41 @@ fn research(l: String) -> Element(msg) {
   section("research", t(l, "research.title"), [
     p(t(l, "research.lede")),
     p(t(l, "research.method")),
+  ])
+}
+
+fn benchmark(l: String) -> Element(msg) {
+  let source = repo <> "/blob/985c1f7b4af288435d572233dbf88c4ba5f43ac8/"
+  let raw =
+    "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/985c1f7b4af288435d572233dbf88c4ba5f43ac8/"
+  let suffix = case l {
+    "pt-BR" -> "-pt"
+    _ -> ""
+  }
+  let report = source <> "docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md"
+  section("benchmark", t(l, "benchmark.title"), [
+    p(t(l, "benchmark.measurement")),
+    html.figure([], [
+      html.div([attribute.class("drawing")], [
+        html.a([attribute.href(report)], [
+          html.img([
+            attribute.src(
+              raw
+              <> "docs/media/quarter-degree-24h-first-member-runtime"
+              <> suffix
+              <> ".png",
+            ),
+            attribute.alt(t(l, "benchmark.alt")),
+            attribute.attribute("width", "1408"),
+            attribute.attribute("height", "688"),
+            attribute.attribute("loading", "lazy"),
+          ]),
+        ]),
+      ]),
+      html.figcaption([], [a(report, t(l, "benchmark.details"))]),
+    ]),
+    p(t(l, "benchmark.agreement")),
+    p(t(l, "benchmark.status")),
   ])
 }
 
