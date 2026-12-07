@@ -7,15 +7,15 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs }:
 let
-  rev = "f31d1814d724c42d155f937d16c3f65fed6833d6";
+  rev = "af4b306c5ffc340a4c1a5fb8c9912da7248c28b7";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1187;
+  commits = 1191;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-O7wKMZVlR5zsrwgXXMg4KQBSTtUGwMpK8Q2UprQ9ANY=";
+    hash = "sha256-tKX4i7738ceZpI9ALeuJUjJ/BVVGg7aJw5fkAe3nAsc=";
   };
   # Every hex package either manifest.toml locks, at its checksum, so the build runs offline.
   hex = dir: map
