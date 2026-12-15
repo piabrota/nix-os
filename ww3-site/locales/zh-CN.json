@@ -1,4 +1,11 @@
 {
+  "python.title": "Python 库",
+  "python.intro": "导入 ww3_gpu，即可通过 Python 运行 WAVEWATCH III 算例。该绑定通过现有运行器调用预构建的模型程序，Python 调用时无需编译 C++。",
+  "python.install": "在仓库的 python 目录中执行 maturin build --release --locked，然后将生成的 wheel 安装到 Python 环境中。配备兼容的运行环境后，即可运行内置或自定义算例。使用 run_cli() 可访问运行器的全部选项。",
+  "python.runtime": "另行提供与主机 Linux 架构、NVIDIA 驱动和 GPU 目标匹配的 WW3-GPU 运行包。默认编译目标为 Ada。通过运行目录选择 Ada、Hopper 或其他兼容的运行包。",
+  "python.status": "0.0.1 版本的 Linux x86-64 wheel 已通过 CI。2026 年 12 月 15 日检查时，PyPI 未提供公开文件。Colab 和其他 CUDA 运行包仍需在目标 GPU 上验证。",
+  "python.guide": "完整 Python 指南、运行要求和构建命令",
+  "python.pypi": "查看 PyPI 上可用的版本",
   "decisions.title": "决策",
   "decisions.about": "每一条是实验室做的一个选择，带着它的背景和后果。已接受的记录不再修改；新的记录取代旧的记录。",
   "designs.title": "设计",
