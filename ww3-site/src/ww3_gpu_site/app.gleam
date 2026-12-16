@@ -166,6 +166,7 @@ fn side(l: String, home: String) -> Element(msg) {
     html.ul([], [
       item(repo, t(l, "links.repository")),
       item(home <> "lineage/", t(l, "lineage.title")),
+      item("/python/", "Python"),
     ]),
     html.h2([], [html.text(t(l, "side.publishers"))]),
     html.ul([], publishers(l)),

@@ -5,7 +5,7 @@
 # module the page is built from; nothing in src/ is typed by hand. A new commit of ww3-gpu shows on
 # the site only after a PR here changes rev and hash (`just ww3-pin`). allowedReferences = [ ] fails
 # the build if the output names any store path, so gleam and node never reach the closure.
-{ lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs }:
+{ lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc }:
 let
   rev = "af4b306c5ffc340a4c1a5fb8c9912da7248c28b7";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
@@ -16,6 +16,10 @@ let
     repo = "ww3-gpu";
     inherit rev;
     hash = "sha256-tKX4i7738ceZpI9ALeuJUjJ/BVVGg7aJw5fkAe3nAsc=";
+  };
+  pythonReadme = fetchurl {
+    url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/v0.3.0/python/README.md";
+    hash = "sha256-Zz91VTbKtHCFrUjDV2pCmRThPQ1/tF9MnYXMtP2mBfM=";
   };
   # Every hex package either manifest.toml locks, at its checksum, so the build runs offline.
   hex = dir: map
@@ -42,9 +46,9 @@ stdenvNoCC.mkDerivation {
   version = "0-unstable-${builtins.substring 0 7 rev}";
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./gleam.toml ./manifest.toml ./src ./test ./static ./content ./data ./locales ];
+    fileset = lib.fileset.unions [ ./gleam.toml ./manifest.toml ./src ./test ./static ./content ./data ./locales ./python.html ];
   };
-  nativeBuildInputs = [ gleam nodejs ];
+  nativeBuildInputs = [ gleam nodejs pandoc ];
 
   # The programs read ../../ from site/content, so they run in site/ of a copy of ww3-gpu whose own
   # site code is replaced by this one; ww3-gpu's site/data/*.tsv stay, the locales (locales/<lang>.json) are ours.
@@ -81,6 +85,10 @@ stdenvNoCC.mkDerivation {
     gleam run -m ww3_gpu_site/prerender_lineage_zh_cn --no-print-progress > $out_dir/zh-CN/lineage/index.html
     gleam run -m ww3_gpu_site/prerender_lineage_ja_jp --no-print-progress > $out_dir/ja-JP/lineage/index.html
     cp -R static/. $out_dir/
+    mkdir -p "$out_dir/python"
+    pandoc --from=gfm --to=html5 --standalone --template="$tree/site/python.html" \
+      --metadata=lang:en --metadata=pagetitle:"WW3-GPU for Python" \
+      --output="$out_dir/python/index.html" "${pythonReadme}"
     # ww3-gpu's llms.txt (https://llmstxt.org), byte for byte, at /llms.txt; a pin before the
     # commit that added it has none.
     if [ -f $tree/llms.txt ]; then cp $tree/llms.txt $out_dir/llms.txt; fi
