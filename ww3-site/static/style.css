@@ -124,3 +124,4 @@ p.others { font-size: 0.8em; line-height: 1.5; text-align: left; }
 #forecast .sources { display: grid; }
 #forecast .sources a { padding: .6em; border-left: .22em solid #216866; background: #eef6f5; font: bold .95em/1.5 Mulish, sans-serif; }
 #research > p:last-child { border-block: 1px solid #b5caca; padding: 1em 0; font-weight: bold; }
+.explain { background: #eef6f5; padding: 0 1em; margin: .5em 0; display: flow-root; }

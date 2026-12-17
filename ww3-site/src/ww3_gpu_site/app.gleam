@@ -73,7 +73,7 @@ pub fn up(l: String) -> String {
 
 pub fn view(l: String) -> Element(msg) {
   frame(l, "", [
-    html.header([], [html.h1([], [html.text("ww3-gpu")])]),
+    html.header([], [html.h1([], [html.text("ww3-gpu")]), approval_badge(l)]),
     html.div([attribute.class("content")], [
       research(l),
       html.details([], [
@@ -259,20 +259,27 @@ fn language_item(
   ])
 }
 
-/// The line under the title: the commits and the commit the page was read at.
-fn meta(l: String) -> Element(msg) {
-  let count = case content.commits {
-    "" -> []
-    n -> [html.text(n <> " " <> t(l, "numbers.commits") <> " · ")]
+// The README and the site share one live count, independent of the source pin.
+fn approval_badge(l: String) -> Element(msg) {
+  let endpoint =
+    "https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square"
+  let suffix = case l {
+    "pt-BR" -> "&label=PRs%20integrados%20por%20h0ffmann"
+    _ -> ""
   }
+  html.a([attribute.href(repo <> "/blob/badges/merged.json")], [
+    html.img([
+      attribute.src(endpoint <> suffix),
+      attribute.alt(t(l, "numbers.approved")),
+    ]),
+  ])
+}
+
+fn meta(l: String) -> Element(msg) {
   html.p([attribute.class("meta")], [
     html.text(string.lowercase(content.site_title) <> " · "),
-    ..list.append(count, [
-      html.text(t(l, "meta.read_at") <> " "),
-      html.a([attribute.href(repo <> "/commit/" <> content.revision)], [
-        html.text(content.revision),
-      ]),
-    ])
+    html.text(t(l, "meta.read_at") <> " "),
+    a(repo <> "/commit/" <> content.revision, content.revision),
   ])
 }
 
@@ -348,13 +355,27 @@ fn research(l: String) -> Element(msg) {
     p(t(l, "research.lede")),
     p(t(l, "research.method")),
     html.div([attribute.class("sources")], [
+      a("#sea", t(l, "story.sea")),
       a("#forecast", t(l, "story.forecast")),
       a("#check", t(l, "story.check")),
       a("#next", t(l, "story.next")),
     ]),
-    route(l, "sea", t(l, "story.sea"), [t(l, "story.grid"), t(l, "story.gpu")], [
-      a(study <> "TALK.md", t(l, "story.talk")),
-    ]),
+    route(
+      l,
+      "sea",
+      t(l, "story.sea"),
+      [t(l, "story.grid"), t(l, "story.spectrum"), t(l, "story.gpu")],
+      [
+        a(
+          study
+            <> case l {
+            "pt-BR" -> "README.pt-BR.md"
+            _ -> "README.md"
+          },
+          "README",
+        ),
+      ],
+    ),
     route(
       l,
       "forecast",
@@ -374,6 +395,14 @@ fn research(l: String) -> Element(msg) {
         a(study <> "notebooks/speedups.ipynb", t(l, "story.pins")),
       ],
     ),
+    html.details([attribute.class("explain")], [
+      html.summary([], [html.text(t(l, "story.example"))]),
+      p(t(l, "story.answer")),
+    ]),
+    html.details([attribute.class("explain")], [
+      html.summary([], [html.text(t(l, "story.compare"))]),
+      p(t(l, "story.reason")),
+    ]),
     route(
       l,
       "check",
@@ -477,21 +506,14 @@ fn stat(s: Stat) -> Element(msg) {
 }
 
 fn numbers(l: String) -> Element(msg) {
-  let commits = case content.commits {
-    "" -> []
-    n -> [html.li([], [html.text(n <> " " <> t(l, "numbers.commits"))])]
-  }
   section("numbers", t(l, "numbers.title"), [
-    html.ul(
-      [],
-      list.append(commits, [
-        count_item(list.length(content.adrs), t(l, "numbers.adrs")),
-        count_item(list.length(content.wfips), t(l, "numbers.wfips")),
-        count_item(list.length(content.notes), t(l, "numbers.notes")),
-        count_item(list.length(content.figures), t(l, "figures.title")),
-        count_item(list.length(content.reports), t(l, "numbers.reports")),
-      ]),
-    ),
+    html.ul([], [
+      count_item(list.length(content.adrs), t(l, "numbers.adrs")),
+      count_item(list.length(content.wfips), t(l, "numbers.wfips")),
+      count_item(list.length(content.notes), t(l, "numbers.notes")),
+      count_item(list.length(content.figures), t(l, "figures.title")),
+      count_item(list.length(content.reports), t(l, "numbers.reports")),
+    ]),
     p(t(l, "numbers.score")),
     a(
       repo <> "/blob/" <> content.revision <> "/site/data/port_score.tsv",

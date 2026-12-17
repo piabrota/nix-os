@@ -136,15 +136,18 @@ pub fn no_script_test() {
   assert !string.contains(html(), "<script")
 }
 
-// The number of commits is on the page when the build knows it.
-pub fn the_commits_test() {
-  case content.commits {
-    "" -> Nil
-    n -> {
-      assert string.contains(html(), n <> " commits")
-      Nil
-    }
-  }
+pub fn live_approval_badge_test() {
+  list.each(app.languages, fn(language) {
+    let page = prerender.render(language.0)
+    assert list.length(string.split(page, "badges%2Fmerged.json")) == 2
+    assert string.contains(page, app.t(language.0, "numbers.approved"))
+    assert string.contains(page, "/commit/" <> content.revision)
+    assert !string.contains(page, "TALK.md")
+    assert string.contains(page, "README")
+    assert list.length(string.split(page, "class=\"explain\"")) == 3
+    assert !string.contains(page, " commits · ")
+    assert !string.contains(page, " commits</li>")
+  })
 }
 
 // Every tool of the reference toolchain is a row of the table.
