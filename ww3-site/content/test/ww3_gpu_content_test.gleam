@@ -121,6 +121,7 @@ pub fn empty_list_test() {
       [],
       [],
       [],
+      [],
       [#("pt-BR", [#("the book", "o livro")])],
       [],
       [],
@@ -360,4 +361,15 @@ pub fn repos_test() {
     "# a comment\n# org\trepo\tstars\tsource\npiabrota\tnix-os\t3\tread\nmarola-dev\tmarola\t19\tread\nshort\trow\n"
   assert c.repos(table)
     == [c.Repo("piabrota", "nix-os"), c.Repo("marola-dev", "marola")]
+}
+
+pub fn merged_sample_test() {
+  let row = "1\t2026-12-16T15:00:00Z\tUser\n"
+  assert c.merge_ids("") == []
+  assert c.merge_ids(
+      row
+      <> row
+      <> "2\t2026-12-16T01:00:00Z\tBot\n3\t2026-12-17T00:00:00Z\tUser",
+    )
+    == ["1"]
 }
