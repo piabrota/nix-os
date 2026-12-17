@@ -7,15 +7,15 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc }:
 let
-  rev = "af4b306c5ffc340a4c1a5fb8c9912da7248c28b7";
+  rev = "819968e121a094cc3afcbc5ea84e0c734c2fff66";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1191;
+  commits = 1465;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-tKX4i7738ceZpI9ALeuJUjJ/BVVGg7aJw5fkAe3nAsc=";
+    hash = "sha256-Zi/xgidXWAjIwQNfn9rvZPiRkQ09wE8jg57z6MNR0Eo=";
   };
   pythonReadme = fetchurl {
     url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/v0.3.0/python/README.md";
@@ -94,7 +94,7 @@ stdenvNoCC.mkDerivation {
     if [ -f $tree/llms.txt ]; then cp $tree/llms.txt $out_dir/llms.txt; fi
     if [ -f "$tree/site/data/full-model-timing.tsv" ]; then
       mkdir -p "$out_dir/bench"
-      cp "$tree/docs/media/full-model-timing.png" "$out_dir/bench/"
+      cp "$tree/docs/media"/forecast-*.png "$out_dir/bench/"
     fi
     # The Archify figures the page shows, the PNGs committed in ww3-gpu, byte for byte.
     mkdir -p $out_dir/archify
