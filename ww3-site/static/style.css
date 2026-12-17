@@ -109,3 +109,18 @@ p.others { font-size: 0.8em; line-height: 1.5; text-align: left; }
 .python-docs pre { overflow-x: auto; padding: 0.75em; background: #f4f4f4; }
 .python-docs code { font-size: 0.85em; }
 .python-docs :not(pre) > code { overflow-wrap: anywhere; }
+
+/* The guided reading path precedes the reference tables. */
+#research { text-align: left; line-height: 1.6; }
+#research h2 { line-height: 1.25; margin-bottom: .6em; }
+.route { margin-block: 2em; border-top: 1px solid #b5caca; scroll-margin-top: 4em; }
+.route h3 { margin: 1em 0 .2em; font: bold 1.2em/1.35 Mulish, sans-serif; }
+.route small { display: block; margin-bottom: 1em; color: #34615b; }
+.sources { display: flex; flex-wrap: wrap; gap: .5em 1em; margin: .9em 0; }
+.sources a { text-decoration: underline; text-underline-offset: .2em; }
+.content summary { cursor: pointer; color: #213c6a; padding-block: .7em; }
+#effort { padding: 0 1em; margin-bottom: 1em; background: #eef6f5; }
+#effort select { font: inherit; max-width: 100%; }
+#forecast .sources { display: grid; }
+#forecast .sources a { padding: .6em; border-left: .22em solid #216866; background: #eef6f5; font: bold .95em/1.5 Mulish, sans-serif; }
+#research > p:last-child { border-block: 1px solid #b5caca; padding: 1em 0; font-weight: bold; }

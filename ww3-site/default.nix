@@ -17,6 +17,10 @@ let
     inherit rev;
     hash = "sha256-tKX4i7738ceZpI9ALeuJUjJ/BVVGg7aJw5fkAe3nAsc=";
   };
+  mergeSample = fetchurl {
+    url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/e529111dc3f4c76d82ed23ba9b4e0937231ead10/site/data/merged-prs-2026-12-16.tsv";
+    hash = "sha256-tqxZ1KEEFFN1B1OdolTsF2o6xfqrrYrOX5fk1BHJ4B0=";
+  };
   pythonReadme = fetchurl {
     url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/v0.3.0/python/README.md";
     hash = "sha256-Zz91VTbKtHCFrUjDV2pCmRThPQ1/tF9MnYXMtP2mBfM=";
@@ -68,6 +72,7 @@ stdenvNoCC.mkDerivation {
   buildPhase = ''
     runHook preBuild
     export WW3_GPU_REV=${builtins.substring 0 7 rev}
+    cp ${mergeSample} "$tree/site/data/merged-prs.tsv"
     export WW3_GPU_COMMITS=${toString commits}
     out_dir=$TMPDIR/out
     mkdir -p $out_dir/lineage

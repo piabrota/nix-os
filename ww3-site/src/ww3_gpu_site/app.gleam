@@ -74,13 +74,16 @@ pub fn up(l: String) -> String {
 pub fn view(l: String) -> Element(msg) {
   frame(l, "", [
     html.header([], [html.h1([], [html.text("ww3-gpu")])]),
-    meta(l),
     html.div([attribute.class("content")], [
       research(l),
-      benchmark(l),
+      html.details([], [
+        html.summary([], [html.text(t(l, "story.archive"))]),
+        benchmark(l),
+        full_timing(l),
+      ]),
+      meta(l),
       numbers(l),
       tools(l),
-      full_timing(l),
       figures(l),
       port(l),
       records(
@@ -311,10 +314,120 @@ fn p(text: String) -> Element(msg) {
   html.p([], [html.text(text)])
 }
 
+const study =
+  "https://github.com/h0ffmann/ww3-gpu/blob/e529111dc3f4c76d82ed23ba9b4e0937231ead10/"
+
+fn route(
+  l: String,
+  id: String,
+  title: String,
+  paragraphs: List(String),
+  links: List(Element(msg)),
+) -> Element(msg) {
+  let prose = string.join([title, ..paragraphs], " ")
+  let #(units, rate) = case l {
+    "zh-CN" | "ja-JP" -> #(string.length(prose), 400)
+    _ -> #(list.length(string.split(prose, " ")), 180)
+  }
+  html.section([attribute.id(id), attribute.class("route")], [
+    html.h3([], [html.text(title)]),
+    html.small([], [
+      html.text(
+        int.to_string({ units + rate - 1 } / rate) <> " " <> t(l, "story.read"),
+      ),
+    ]),
+    ..list.append(list.map(paragraphs, p), [
+      html.div([attribute.class("sources")], links),
+    ])
+  ])
+}
+
 fn research(l: String) -> Element(msg) {
+  let report = study <> "docs/log/2026-12-17-forecast-runtime-study.md"
   section("research", t(l, "research.title"), [
     p(t(l, "research.lede")),
     p(t(l, "research.method")),
+    html.div([attribute.class("sources")], [
+      a("#forecast", t(l, "story.forecast")),
+      a("#check", t(l, "story.check")),
+      a("#next", t(l, "story.next")),
+    ]),
+    route(l, "sea", t(l, "story.sea"), [t(l, "story.grid"), t(l, "story.gpu")], [
+      a(study <> "TALK.md", t(l, "story.talk")),
+    ]),
+    route(
+      l,
+      "forecast",
+      t(l, "story.forecast"),
+      [t(l, "story.case"), t(l, "story.day"), t(l, "story.week")],
+      [
+        a(
+          study
+            <> "notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb",
+          "24 h · NOAA → Kokkos CUDA · 11.72×",
+        ),
+        a(
+          study
+            <> "notebooks/executed/local-seven-day/7d-workstation-executed.ipynb",
+          "168 h · MetOcean → Kokkos CUDA · 8.77×",
+        ),
+        a(study <> "notebooks/speedups.ipynb", t(l, "story.pins")),
+      ],
+    ),
+    route(
+      l,
+      "check",
+      t(l, "story.check"),
+      [t(l, "story.bits"), t(l, "story.scope")],
+      [
+        a(report, t(l, "story.methods")),
+        a("#numbers", t(l, "numbers.title")),
+      ],
+    ),
+    route(
+      l,
+      "next",
+      t(l, "story.next"),
+      [t(l, "story.try"), t(l, "story.ask")],
+      [
+        a(study <> "notebooks/README.md", "uv"),
+        a(report, t(l, "story.profile")),
+        a(repo <> "/issues/489", "#489"),
+      ],
+    ),
+    effort(l),
+    p(t(l, "story.end")),
+  ])
+}
+
+fn effort(l: String) -> Element(msg) {
+  let ids = content.merges
+  let count = list.length(ids)
+  html.details([attribute.id("effort")], [
+    html.summary([], [html.text(t(l, "story.effort"))]),
+    p(t(l, "story.sample")),
+    p(int.to_string(count) <> " PR · 2026-12-16 UTC"),
+    html.label([], [
+      html.text(t(l, "story.choose")),
+      html.select([], [
+        html.option([], "…"),
+        ..list.map([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 50], fn(n) {
+          html.option(
+            [],
+            int.to_string(n)
+              <> " × "
+              <> int.to_string(count)
+              <> " = "
+              <> int.to_string(n * count),
+          )
+        })
+      ]),
+    ]),
+    html.div(
+      [attribute.class("sources")],
+      list.map(ids, fn(id) { a(repo <> "/pull/" <> id, "#" <> id) }),
+    ),
+    a(study <> "site/data/merged-prs.sh", t(l, "story.methods")),
   ])
 }
 
@@ -380,6 +493,13 @@ fn numbers(l: String) -> Element(msg) {
       ]),
     ),
     p(t(l, "numbers.score")),
+    a(
+      repo <> "/blob/" <> content.revision <> "/site/data/port_score.tsv",
+      case content.revision {
+        "af4b306" -> "2026-12-06 · af4b306"
+        revision -> revision
+      },
+    ),
     html.ul([], list.map(content.stats, stat)),
   ])
 }
@@ -448,7 +568,18 @@ fn figures(l: String) -> Element(msg) {
     p(t(l, "figures.about")),
     ..list.map(
       list.filter(content.figures, fn(f) { !is_full_timing_figure(f) }),
-      figure(l, _),
+      fn(f) {
+        html.p([attribute.id(f.slug)], [
+          a(figures_site <> f.slug <> "/", case f.question {
+            "" -> f.slug
+            q -> q
+          }),
+          html.text(" · "),
+          a(up(l) <> "archify/" <> f.slug <> ".png", "png"),
+          html.text(" · "),
+          a(blob <> "docs/archify/" <> f.slug <> ".pdf", "pdf"),
+        ])
+      },
     )
   ])
 }

@@ -157,31 +157,19 @@ pub fn every_tool_test() {
   })
 }
 
-// Every Archify figure is its committed PNG, with its question and a link to its PDF; the image
-// carries no class and no style, so the page never dresses it.
+// Keep the gallery accessible without embedding every drawing.
 pub fn every_figure_test() {
   let page = html()
   assert content.figures != []
   list.each(content.figures, fn(f) {
-    assert string.contains(page, "src=\"archify/" <> f.slug <> ".png\"")
+    assert string.contains(page, "archify/" <> f.slug <> ".png")
     assert string.contains(page, "docs/archify/" <> f.slug <> ".pdf")
-    // A click on the picture opens its HTML page.
-    assert string.contains(
-      page,
-      "<a href=\"" <> app.figures_site <> f.slug <> "/\"><img",
-    )
-    // Its drawn size, so the page never shrinks it to the text column.
-    assert f.width != "" && f.height != ""
-    assert string.contains(page, "width=\"" <> f.width <> "\"")
-    // A drawing with no row in docs/archify/README.md is captioned with its name.
-    let caption = case f.question {
-      "" -> f.slug
-      q -> q
-    }
-    assert string.contains(page, "<figcaption>" <> escaped(caption) <> " ")
+    assert string.contains(page, app.figures_site <> f.slug <> "/")
+    assert string.contains(page, "id=\"" <> f.slug <> "\"")
   })
-  assert !string.contains(page, "<img class")
-  assert !string.contains(page, "style=")
+  assert list.length(string.split(page, "src=\"archify/")) == 3
+  assert string.contains(page, "id=\"forecast\"")
+  assert string.contains(page, "id=\"effort\"")
 }
 
 pub fn every_benchmark_number_test() {
