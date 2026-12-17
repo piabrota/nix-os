@@ -80,6 +80,7 @@ pub fn view(l: String) -> Element(msg) {
       benchmark(l),
       numbers(l),
       tools(l),
+      python(l),
       full_timing(l),
       figures(l),
       port(l),
@@ -175,6 +176,7 @@ fn side(l: String, home: String) -> Element(msg) {
       item(home <> "#research", t(l, "research.title")),
       item(home <> "#numbers", t(l, "numbers.title")),
       item(home <> "#tools", t(l, "tools.title")),
+      item(home <> "#python", t(l, "python.title")),
       item(home <> "#figures", t(l, "figures.title")),
       item(home <> "#port", t(l, "port.title")),
       item(home <> "#decisions", t(l, "decisions.title")),
@@ -388,6 +390,35 @@ fn tool_row(tool: Tool) -> Element(msg) {
   html.tr([], [
     html.td([], [html.text(tool.name)]),
     html.td([], [html.text(tool.version)]),
+  ])
+}
+
+fn python(l: String) -> Element(msg) {
+  section("python", t(l, "python.title"), [
+    p(t(l, "python.intro")),
+    p(t(l, "python.install")),
+    html.pre([], [
+      html.code([], [
+        html.text(
+          "from ww3_gpu import run\n\n"
+          <> "run(\n"
+          <> "    \"/opt/ww3-gpu\",\n"
+          <> "    case=\"smoke\",\n"
+          <> "    gpu=True,\n"
+          <> "    kokkos=\"resident\",\n"
+          <> "    output_dir=\"./ww3-runs\",\n"
+          <> ")",
+        ),
+      ]),
+    ]),
+    p(t(l, "python.runtime")),
+    p(t(l, "python.status")),
+    html.ul([], [
+      html.li([], [
+        a(repo <> "/blob/main/python/README.md", t(l, "python.guide")),
+      ]),
+      html.li([], [a("https://pypi.org/project/ww3-gpu/", t(l, "python.pypi"))]),
+    ]),
   ])
 }
 

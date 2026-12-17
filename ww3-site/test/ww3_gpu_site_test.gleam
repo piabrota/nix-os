@@ -24,8 +24,8 @@ fn escaped(s: String) -> String {
 }
 
 const sections = [
-  "research", "numbers", "tools", "figures", "port", "decisions", "designs",
-  "cite",
+  "research", "numbers", "tools", "python", "figures", "port", "decisions",
+  "designs", "cite",
 ]
 
 // One source, four pages: each sentence is a key of site/locales/<lang>.json.
@@ -58,6 +58,17 @@ pub fn the_page_in_each_language_test() {
   assert string.contains(pt, "href=\"../style.css\"")
   assert string.contains(pt, "src=\"../archify/")
   assert string.contains(pt, "href=\"#research\"")
+}
+
+pub fn python_documentation_is_indexed_test() {
+  list.each(app.languages, fn(language) {
+    let #(code, _, _) = language
+    let page = prerender.render(code)
+    assert string.contains(page, "href=\"#python\"")
+    assert string.contains(page, "from ww3_gpu import run")
+    assert string.contains(page, "/blob/main/python/README.md")
+    assert app.t(code, "python.title") != "python.title"
+  })
 }
 
 // Each page links to the three others, named in their own languages.
