@@ -319,36 +319,47 @@ fn research(l: String) -> Element(msg) {
 }
 
 fn benchmark(l: String) -> Element(msg) {
-  let source = repo <> "/blob/985c1f7b4af288435d572233dbf88c4ba5f43ac8/"
-  let raw =
-    "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/985c1f7b4af288435d572233dbf88c4ba5f43ac8/"
   let suffix = case l {
     "pt-BR" -> "-pt"
     _ -> ""
   }
-  let report = source <> "docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md"
+  let report = blob <> "notebooks/profiling/FORECASTS.md"
   section("benchmark", t(l, "benchmark.title"), [
     p(t(l, "benchmark.measurement")),
-    html.figure([], [
-      html.div([attribute.class("drawing")], [
-        html.a([attribute.href(report)], [
-          html.img([
-            attribute.src(
-              raw
-              <> "docs/media/quarter-degree-24h-first-member-runtime"
-              <> suffix
-              <> ".png",
-            ),
-            attribute.alt(t(l, "benchmark.alt")),
-            attribute.attribute("width", "1408"),
-            attribute.attribute("height", "688"),
-            attribute.attribute("loading", "lazy"),
-          ]),
-        ]),
-      ]),
-      html.figcaption([], [a(report, t(l, "benchmark.details"))]),
-    ]),
+    html.div(
+      [],
+      list.map(
+        [
+          #("24h", "executed/local-24h-32vcpu/24h-32vcpu-live.ipynb"),
+          #("168h", "executed/local-seven-day/7d-workstation-live-run.ipynb"),
+          #("720h", "30d-hindcast.ipynb"),
+        ],
+        fn(pair) {
+          let #(hours, path) = pair
+          html.figure([], [
+            html.div([attribute.class("drawing")], [
+              html.a([attribute.href(blob <> "notebooks/" <> path)], [
+                html.img([
+                  attribute.src(
+                    up(l) <> "bench/forecast-" <> hours <> suffix <> ".png",
+                  ),
+                  attribute.alt(hours <> " · " <> t(l, "benchmark.alt")),
+                  attribute.attribute("loading", "lazy"),
+                ]),
+              ]),
+            ]),
+            html.figcaption([], [
+              a(
+                blob <> "notebooks/" <> path,
+                hours <> " · " <> t(l, "benchmark.details"),
+              ),
+            ]),
+          ])
+        },
+      ),
+    ),
     p(t(l, "benchmark.agreement")),
+    html.p([], [a(report, t(l, "full_timing.method"))]),
     p(t(l, "benchmark.status")),
   ])
 }
@@ -544,43 +555,13 @@ fn report(l: String, r: Report, rows: List(Bench)) -> Element(msg) {
 }
 
 fn full_timing(l: String) -> Element(msg) {
-  case content.full_timings {
-    [] -> element.none()
-    rows ->
-      section("full-timing", t(l, "full_timing.title"), [
-        p(t(l, "full_timing.about")),
-        html.ul(
-          [],
-          list.map(rows, fn(row) {
-            let #(build, median, speedup) = row
-            html.li([], [
-              html.text(build <> " · "),
-              html.strong([], [html.text(median <> " s")]),
-              html.text(" · " <> speedup),
-            ])
-          }),
-        ),
-        html.figure([], [
-          html.div([attribute.class("drawing")], [
-            html.img([
-              attribute.src(up(l) <> "bench/full-model-timing.png"),
-              attribute.alt(t(l, "full_timing.chart")),
-              attribute.attribute("loading", "lazy"),
-            ]),
-          ]),
-        ]),
-        html.p([], [
-          a(
-            blob <> "docs/WW3_FULL_MODEL_TIMING_202612.md",
-            t(l, "full_timing.method"),
-          ),
-        ]),
-        ..list.map(list.filter(content.figures, is_full_timing_figure), figure(
-          l,
-          _,
-        ))
-      ])
-  }
+  section("full-timing", t(l, "full_timing.title"), [
+    p(t(l, "full_timing.about")),
+    html.p([], [
+      a(blob <> "notebooks/profiling/FORECASTS.md", t(l, "full_timing.method")),
+    ]),
+    ..list.map(list.filter(content.figures, is_full_timing_figure), figure(l, _))
+  ])
 }
 
 /// The reports with a benchmark get their table; the others are one paragraph of links, since
