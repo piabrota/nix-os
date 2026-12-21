@@ -6,10 +6,10 @@
 { lib, stdenvNoCC, fetchurl, autoPatchelfHook }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "omp";
-  version = "18.16.0";
+  version = "19.8.8";
   src = fetchurl {
     url = "https://github.com/can1357/oh-my-pi/releases/download/v${finalAttrs.version}/omp-linux-x64";
-    hash = "sha256-ZJjteFurANKSbgOH4OwCNi1tRfHD0NG1fBYYt/lckmQ=";
+    hash = "sha256-pqU/HE+d8Sy40LJqsyOt0VrE6PuOHx817f64HADVYIs=";
   };
   dontUnpack = true;
   dontStrip = true;

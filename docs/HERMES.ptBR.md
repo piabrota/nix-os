@@ -235,7 +235,7 @@ pela skill `hermes-omp` (`hermes/skills/hermes-omp/SKILL.md`, a terceira entrada
 diff e então ele mesmo faz o commit, o push e o pull request. O omp nunca faz push. Como ver e
 ajustar cada camada: [HERMES-OMP.ptBR.md](HERMES-OMP.ptBR.md).
 
-- **Versão.** O `omp/package.nix` usa o binário de release da tag `v18.16.0` (`omp-linux-x64`,
+- **Versão.** O `omp/package.nix` usa o binário de release da tag `v19.8.8` (`omp-linux-x64`,
   fixado pelo hash), e não o flake. Do código-fonte, o omp é um build de Rust (fat LTO) e bun2nix
   com o nixpkgs próprio dele. Nenhum cache binário tem esse build, e ele levava uns 20 minutos no
   runner. O binário só precisa da glibc, e o autoPatchelf ajusta o interpretador. A atualização
