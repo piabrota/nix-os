@@ -13,7 +13,7 @@ metadata:
 
 # hermes-omp
 
-`omp` ([oh-my-pi](https://github.com/can1357/oh-my-pi), v18.16.0) is a coding agent on this box.
+`omp` ([oh-my-pi](https://github.com/can1357/oh-my-pi), v19.8.8) is a coding agent on this box.
 It is better than your own tools at large edits in a repository: exact edits, AST search, many
 files at once. It uses the configured OpenCode Go model, so every run counts against the owner's
 limits.

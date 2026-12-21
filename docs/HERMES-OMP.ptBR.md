@@ -111,7 +111,7 @@ As linhas vão da camada mais próxima da execução até a mais distante.
 |5. O acréscimo ao prompt|[`hermes/omp-append-system.md`](../hermes/omp-append-system.md)|As regras que o wrapper acrescenta ao prompt de sistema do omp: diffs pequenos, uma verificação declarada, nada de "pronto" sem saída|Um PR para o nix-os|Depois do próximo deploy (veja abaixo)|
 |6. O overlay de configuração|[`hermes/omp.yml`](../hermes/omp.yml)|Os modelos por papel, o nível de raciocínio, as ferramentas, a memória, as regras de bloqueio do bash, as pastas restritas|Um PR para o nix-os|Depois do deploy|
 |7. O wrapper|[`omp/wrapper.nix`](../omp/wrapper.nix) (`ompWrapped` no [`hermes.nix`](../hermes.nix))|O ambiente, o token, o `choom`, o teto de tempo e as flags que toda execução recebe|Um PR para o nix-os|Depois do deploy|
-|8. A versão|[`omp/package.nix`](../omp/package.nix) (tag `v18.16.0`)|A release do omp|Um PR para o nix-os|Depois do deploy|
+|8. A versão|[`omp/package.nix`](../omp/package.nix) (tag `v19.8.8`)|A release do omp|Um PR para o nix-os|Depois do deploy|
 
 O `deploy.yml` ignora um merge que muda só Markdown. Isso inclui os arquivos Markdown em `hermes/`:
 `SOUL.md`, `AGENTS.md`, `omp-append-system.md` e a skill. Uma mudança assim chega à máquina no próximo
@@ -189,7 +189,7 @@ Hermes não conseguem afrouxá-lo. Uma lista no overlay substitui a lista de uma
 
 ## Teste uma mudança no seu computador primeiro
 
-1. Instale o omp v18.16.0 pela página de releases do `can1357/oh-my-pi` (arquivo `omp-linux-x64`).
+1. Instale o omp v19.8.8 pela página de releases do `can1357/oh-my-pi` (arquivo `omp-linux-x64`).
 2. Num clone do nix-os, rode `omp --config hermes/omp.yml --config meu.yml`.
 3. Ponha no `meu.yml` só as chaves que você testa. O arquivo mais tardio vence.
 

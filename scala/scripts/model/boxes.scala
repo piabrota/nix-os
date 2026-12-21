@@ -255,7 +255,7 @@ object HermesLive:
   val home = CheckpointConfig.hermesHome
   val bin = "/etc/profiles/per-user/hermes/bin"
   val user = "hermes"
-  val ompVersion = "18.16.0"
+  val ompVersion = "19.8.8"
 
 /** One line of hermes-check's report. */
 enum CheckLine:

@@ -245,7 +245,7 @@ Hermes makes a `hermes/*` branch, writes the task to a file in
 the diff, and then commits, pushes and opens the pull request itself. omp never pushes. How to see
 and tune each layer: [HERMES-OMP.md](HERMES-OMP.md).
 
-- **Version.** `omp/package.nix` takes the release binary of the tag `v18.16.0` (`omp-linux-x64`,
+- **Version.** `omp/package.nix` takes the release binary of the tag `v19.8.8` (`omp-linux-x64`,
   pinned by its hash), not the flake: from source, omp is a Rust (fat LTO) and bun2nix build with
   its own nixpkgs, which no binary cache has, and it took about 20 minutes on the runner. The
   binary needs only glibc; autoPatchelf sets its interpreter. The weekly flake update does not

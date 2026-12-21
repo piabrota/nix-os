@@ -107,7 +107,7 @@ The rows go from the nearest layer to the farthest layer.
 |5. The prompt addition|[`hermes/omp-append-system.md`](../hermes/omp-append-system.md)|The rules that the wrapper appends to omp's system prompt: small diffs, a stated check, no "done" without output|A PR to nix-os|After the next deploy (see below)|
 |6. The settings overlay|[`hermes/omp.yml`](../hermes/omp.yml)|The models per role, the thinking level, the tools, the memory, the bash deny rules, the restricted folders|A PR to nix-os|After the deploy|
 |7. The wrapper|[`omp/wrapper.nix`](../omp/wrapper.nix) (`ompWrapped` in [`hermes.nix`](../hermes.nix))|The environment, the token, `choom`, the time ceiling, and the flags that every run gets|A PR to nix-os|After the deploy|
-|8. The version|[`omp/package.nix`](../omp/package.nix) (tag `v18.16.0`)|The omp release|A PR to nix-os|After the deploy|
+|8. The version|[`omp/package.nix`](../omp/package.nix) (tag `v19.8.8`)|The omp release|A PR to nix-os|After the deploy|
 
 `deploy.yml` ignores a merge that changes only Markdown. That includes the Markdown files under
 `hermes/`: `SOUL.md`, `AGENTS.md`, `omp-append-system.md` and the skill. Such a change reaches the box
@@ -184,7 +184,7 @@ loosen it. An array in the overlay replaces the array of a lower layer.
 
 ## Try a change on your own computer first
 
-1. Install omp v18.16.0 from the release page of `can1357/oh-my-pi` (file `omp-linux-x64`).
+1. Install omp v19.8.8 from the release page of `can1357/oh-my-pi` (file `omp-linux-x64`).
 2. In a clone of nix-os, run `omp --config hermes/omp.yml --config my.yml`.
 3. Put in `my.yml` only the keys that you test. The later file wins.
 
