@@ -550,6 +550,7 @@ fn python(l: String) -> Element(msg) {
   section("python", t(l, "python.title"), [
     p(t(l, "python.intro")),
     p(t(l, "python.install")),
+    html.pre([], [html.code([], [html.text("python -m pip install ww3-gpu==0.3.1")])]),
     html.pre([], [
       html.code([], [
         html.text(
@@ -565,10 +566,9 @@ fn python(l: String) -> Element(msg) {
       ]),
     ]),
     p(t(l, "python.runtime")),
-    p(t(l, "python.status")),
     html.ul([], [
       html.li([], [
-        a(repo <> "/blob/main/python/README.md", t(l, "python.guide")),
+        a("/python/", t(l, "python.guide")),
       ]),
       html.li([], [a("https://pypi.org/project/ww3-gpu/", t(l, "python.pypi"))]),
     ]),

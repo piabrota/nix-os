@@ -105,10 +105,6 @@ nav ul { margin: 0 0 1.15em; padding-left: 24px; }
 .content h3, .content a, td { overflow-wrap: anywhere; }
 p.others { font-size: 0.8em; line-height: 1.5; text-align: left; }
 
-.python-docs .content { text-align: start; hyphens: none; }
-.python-docs pre { overflow-x: auto; padding: 0.75em; background: #f4f4f4; }
-.python-docs code { font-size: 0.85em; }
-.python-docs :not(pre) > code { overflow-wrap: anywhere; }
 
 /* The guided reading path precedes the reference tables. */
 #research { text-align: left; line-height: 1.6; }
