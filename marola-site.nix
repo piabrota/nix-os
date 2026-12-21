@@ -19,6 +19,8 @@ let
   '';
   state = "/var/lib/marola";
   boards = "/var/lib/marola-boards";
+  noaaWaves = "/var/lib/marola-noaa-wave";
+  noaaWaveEnabled = cfg.package.noaaWaveRefresh or false;
   # The boards as a mirror of another site's (`piabrota marola-boards-mirror`, scala/scripts).
   mirror = scripts.command {
     name = "marola-boards-mirror";
@@ -342,6 +344,44 @@ in
       };
     };
 
+    systemd.services.marola-noaa-wave-refresh = mkIf noaaWaveEnabled {
+      description = "Publish the seven-day NOAA GFS-Wave forecast";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      startLimitIntervalSec = 5400;
+      startLimitBurst = 5;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = utils.escapeSystemdExecArgs [
+          "${cfg.package}/bin/marola-noaa-wave-refresh"
+          "--output"
+          noaaWaves
+        ];
+        User = "marola";
+        Group = "marola";
+        StateDirectory = "marola-noaa-wave";
+        StateDirectoryMode = "0755";
+        UMask = "0022";
+        TimeoutStartSec = "20min";
+        Restart = "on-failure";
+        RestartSec = "10min";
+        Nice = 10;
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+      };
+    };
+    systemd.timers.marola-noaa-wave-refresh = mkIf noaaWaveEnabled {
+      description = "Refresh NOAA waves for the four daily GFS cycles";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 05,11,17,23:00:00 UTC";
+        OnActiveSec = "1min";
+        Persistent = true;
+      };
+    };
+
     # Database first, studies second: a file without a row is harmless, a row without a file is not
     # (docs/5-hosting.md, "The studies and their backup").
     systemd.services.marola-backup = mkIf cfg.backup.enable {
@@ -387,6 +427,13 @@ in
                 client_max_body_size 21m;
                 proxy_request_buffering off;
               '' + proxyHeaders;
+            };
+            "^~ /waves/noaa/." = mkIf noaaWaveEnabled {
+              return = "404";
+            };
+            "^~ /waves/noaa/" = mkIf noaaWaveEnabled {
+              alias = "${noaaWaves}/";
+              extraConfig = "expires -1;";
             };
             "^~ /waves/.sync-private" = {
               return = "404";
