@@ -6,7 +6,7 @@ description: Reviews the builder's diff by evidence
 
 defaults:
   runtime: omp
-  model: anthropic/claude-sonnet-5-5
+  model: opencode-go/deepseek-v4.1-flash
 
 imports:
   - ref: local:../shared
@@ -16,7 +16,7 @@ profiles:
     summary: Reviews one diff and says how sure it is
     uses:
       skills: []
-      guidance: [shared:norms]
+      guidance: [shared:norms, shared:marola]
       subagents: []
       plugins: []
       runtime_resources: []

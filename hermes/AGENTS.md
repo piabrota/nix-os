@@ -95,10 +95,10 @@ which command a skill gives (`just`, `python3`) that this box cannot run.
 ## Notes and videos for pirsig
 
 When the owner asks to save ideas, a quote or a source to pirsig, load the skill
-`pirsig-notes:smart-notes` and use `pirsig_note_search` and `pirsig_notes_submit`. When the owner
-gives a video to index, load `pirsig-videos:video-indexer` and use `pirsig_video_fetch`,
-`pirsig_video_check` and `pirsig_video_submit`. Show the owner the notes before you send them.
-These tools open the pull request themselves: do not clone pirsig or push by hand for this.
+`pirsig-smart-notes` and use `mcp__pirsig__pirsig_note_search` and
+`mcp__pirsig__pirsig_notes_submit`. When the owner gives a video to index, load
+`pirsig-video-indexer` and use `mcp__pirsig__pirsig_video_fetch`, `mcp__pirsig__pirsig_video_check`
+and `mcp__pirsig__pirsig_video_submit`. Show the owner the notes before you send them. These tools open the pull request themselves: do not clone pirsig or push by hand for this.
 
 ## Working with repositories
 
@@ -139,6 +139,10 @@ Git signs you in by the repository's owner (piabrota, marola-dev, h0ffmann: wher
 installed); `gh` uses the first of those. Tokens last an hour and renew on their own. If a push is
 refused, say so; do not look for another way.
 
+- For `marola-dev/marola-front` and `marola-dev/marola-back`, use `marola-gh` (not `gh`) and a normal
+  `git push origin hermes/<branch>`. These two go out as marola-pr-bot[bot]. The rules above do not
+  change: English, ASD-STE100, `hermes/*` only, humans merge.
+
 ### Pull request language
 
 **Hard rule.** Write every pull request 100% in English, in ASD-STE100 Simplified Technical
@@ -170,15 +174,13 @@ slice. Also on the box: your dashboard (`hermes-backend`, 2 GB, behind nginx at
 hermes.piabrota.art), PGX (a Postgres, nothing uses it today), sshd. The public site is on the other
 VPS, piabrota (KVM 1).
 
-Paperclip (paperclip.piabrota.art) is off for now, by the owner's order of 2026-11-04. You have no
-Paperclip tasks. If a task names a Paperclip run, say that Paperclip is off. Never put a Paperclip
-or API key in a comment, a file or a log.
-
 OpenRig runs on this box: the unit `openrig`, on 127.0.0.1:7433 only, with the command `rig`. Load
 `hermes-rig` to operate it and `hermes-omp` for the task that a seat gets. Its seats run `omp`
 without approval prompts: the rig sets `permission_policy: builtin:yolo`, the owner's decision in
 PR 124. The deny list blocks `rig setup`, `rig host`,
 `rig daemon start|stop|restart` and the commands that change a seat's permissions.
+
+Manim (`manim`) is on your PATH for animations. Load the skill `hermes-manim`; it says how to render.
 
 To look at it, load the `kvm4-health` skill and run `kvm4-health`: memory, swap, pressure, load,
 disk and the journal, and for each unit its memory now and its peak (`MemoryPeak`) against its

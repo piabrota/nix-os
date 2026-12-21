@@ -3,7 +3,7 @@
 [Português](RUNTIMES.ptBR.md)
 
 A runtime is the program that a seat runs. The member's `runtime:` field in a rig spec names it.
-OpenRig has six built in (as read at v0.7.7): `claude-code`, `codex`, `pi`, `omp`, `terminal` and `stub`. It also
+OpenRig 0.7.28 has six built in: `claude-code`, `codex`, `pi`, `omp`, `terminal` and `stub`. It also
 loads community harnesses, which a spec names as `runtime: <name>`. This page compares them and says
 which ones this box runs. The rest of the OpenRig setup is in [`OPENRIG.md`](OPENRIG.md).
 
@@ -96,9 +96,9 @@ A name reaches a seat only if the daemon holds it and the operator names it in
 **State.** `~/.claude` and `~/.claude.json` (here `HOME` is `/var/lib/openrig`), and
 `<cwd>/.claude/settings.local.json`, where OpenRig puts its hooks and its status-line collector.
 
-**On this box.** The port rig `wave-forecaster-dev` (porter and auditor) runs it after this PR, and
-only when `piabrota.openrig.waveForecaster.enable` is on, which it is not. Details are in "Claude
-Code on this box" below. **Not run:** no live Claude seat.
+**On this box.** The port rig `wave-forecaster-dev` (porter and auditor) runs it, when
+`piabrota.openrig.waveForecaster.enable` is on, which it is at piabrota2 since 2026-11-07. Details
+are in "Claude Code on this box" below. **Not run:** no live Claude seat.
 
 ## `codex`
 
@@ -135,6 +135,38 @@ lives in `CODEX_HOME` (default `~/.codex`).
 
 **On this box.** Not installed. No Codex route for the Claude subscription exists: the seat would
 need its own OpenAI login, which the owner has not given.
+
+### Feasibility for the wave forecaster port rig
+
+Both seats in `wave-forecaster-dev` can target `runtime: codex` and `model: gpt-6-luna`.
+The pinned [OpenRig 0.7.28 adapter][codex-adapter] passes the model to Codex with `-m` and
+supports a rig-level `CODEX_HOME`. The integration rig has a separate omp configuration and
+uses an OpenCode Go API key. Removing provider keys from the whole service would also affect
+other rigs.
+
+A local smoke test on Codex CLI 0.173.0-alpha.4.1 returned `LUNA_OK` with
+`OPENAI_API_KEY`, `CODEX_API_KEY` and `OPENAI_ACCESS_TOKEN` unset, with
+`forced_login_method = "chatgpt"` and `codex exec --model gpt-6-luna`. This proves model
+access for the tested ChatGPT account. The OpenRig seat and piabrota2 are still untested.
+
+1. Pin a Codex CLI with Luna support in both the OpenRig service and the `openrig` user's
+   package profile. Compare the piabrota2 system closures before deploying.
+2. Set the port rig's `CODEX_HOME` to a private, persistent directory under `/var/lib/openrig`.
+   In that home use `cli_auth_credentials_store = "file"` and
+   `forced_login_method = "chatgpt"`. As `openrig`, an operator completes
+   `codex login --device-auth` with a ChatGPT account that has Luna access. Keep the OAuth
+   cache out of Git and the Nix store. Leave OpenAI API keys out of the seat environment.
+3. Validate and plan a trial rig. Check that both seats complete a Luna turn under
+   `openrig.service`, receive their role guidance, and run their expected checks. The current
+   Claude managed deny rules are Claude-specific. Verify equivalent restrictions with the
+   chosen Codex sandbox and approval settings before enabling unattended work.
+4. Pause the keeper for the cutover. It prefers `rig up --existing`, which can restore the
+   old runtime from its snapshot. Once current work is saved, archive the old rig, import the
+   validated spec, then verify a keeper restart uses Codex before returning to unattended work.
+
+[codex-adapter]: https://github.com/mvschwarz/openrig/blob/v0.7.28/packages/daemon/src/adapters/codex-runtime-adapter.ts
+[ChatGPT sign-in and credential storage](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) ·
+[Codex model IDs](https://learn.chatgpt.com/docs/models)
 
 ## `pi`
 
@@ -209,12 +241,13 @@ rules of its own (`hermes/omp.yml`) that a cloned repository cannot loosen. A ru
   agent_ref: "local:../../agents/builder"
   profile: default
   runtime: omp
-  model: anthropic/claude-sonnet-5-5   # `anthropic/<id>`: the form for which the runner passes the key
+  model: opencode-go/deepseek-v4.1-flash   # `opencode-go/<id>`: the form for which the runner passes the key
   cwd: /var/lib/openrig/work
 ```
 
-**Credentials here.** The unit gives every seat `ANTHROPIC_API_KEY`, which holds the subscription
-token. The wrapper moves it to `ANTHROPIC_OAUTH_TOKEN`
+**Credentials here.** The unit gives a seat `OPENCODE_API_KEY` when its model is `opencode-go/<id>`
+(the OpenCode Go key, renamed from Hermes's `OPENCODE_GO_API_KEY`), and `ANTHROPIC_API_KEY` when its
+model is `anthropic/<id>`
 ([`OPENRIG.md`](OPENRIG.md), "The token of the seats").
 
 **On this box.** Works. `piabrota-dev` and `wave-forecaster-dev-integrate` use it. The port rig used
@@ -312,7 +345,7 @@ On this box the choice is also a memory choice: the daemon and every seat share 
 
 This PR gives the port rig `runtime: claude-code` (porter and auditor, `model: claude-sonnet-5-5`).
 `piabrota-dev` and `wave-forecaster-dev-integrate` stay on omp. All of it is behind
-`piabrota.openrig.waveForecaster.enable`, which stays off.
+`piabrota.openrig.waveForecaster.enable`, which is on at piabrota2 since 2026-11-07.
 
 **What the option adds for Claude.**
 - `unfree.nix` allows `claude-code` by name and nothing else. `allowUnfree` stays off. A name is
@@ -350,7 +383,7 @@ builds it (nothing is in `cache.nixos.org`), and the deploy copies it to the box
 
 **What a person must do.**
 1. Set `piabrota.openrig.waveForecaster.enable = true` in `hosts/piabrota2/default.nix`, merge, and
-   let the deploy run.
+   let the deploy run (done on 2026-11-07, with the keeper of docs/OPENRIG.md).
 2. A rig keeps the spec that made it. The two wave rigs were made from the old spec, so run
    `rig archive wave-forecaster-dev`, then
    `rig import /etc/openrig/specs/rigs/wave-forecaster-dev/rig.yaml --materialize-only`. That makes

@@ -1,4 +1,6 @@
+import gleam/int
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/string
 import gleeunit
 import lustre/element
@@ -27,7 +29,80 @@ pub fn documents_test() {
   })
 }
 
+// Every page of the site, in every language, names the org's icon (favicon/, favicon.nix).
+pub fn icon_test() {
+  let all =
+    list.append(pages(), [
+      #("hermes", page.hermes()),
+      #("hosts", page.hosts()),
+      #("pt-BR", page.fabric_in("pt-BR")),
+      #("zh-CN", page.fabric_in("zh-CN")),
+      #("ja-JP", page.fabric_in("ja-JP")),
+    ])
+  list.each(all, fn(p) {
+    let #(_, html) = p
+    assert string.contains(html, "href=\"/favicon.svg\"")
+    assert string.contains(html, "href=\"/favicon.ico\"")
+    assert string.contains(html, "href=\"/apple-touch-icon.png\"")
+    assert !string.contains(html, "href=\"data:,\"")
+  })
+}
+
 // Every page names every project of the org profile, and says what it is or where it meets the web.
+// Every page names the 1200x627 link preview at an absolute https address, and its own address;
+// without og:image LinkedIn shows the 180 px apple-touch-icon, blurred.
+pub fn link_preview_test() {
+  list.each(
+    [
+      #("/", page.fabric()),
+      #("/index/", page.index()),
+      #("/paths/", page.paths()),
+      #("/hermes/", page.hermes()),
+      #("/hosts/", page.hosts()),
+      #("/pt-BR/", page.fabric_in("pt-BR")),
+      #("/ja-JP/", page.fabric_in("ja-JP")),
+    ],
+    fn(p) {
+      let #(path, html) = p
+      let address = "https://www.piabrota.art" <> path
+      assert string.contains(
+        html,
+        "content=\"https://www.piabrota.art/og.png\" property=\"og:image\"",
+      )
+      assert string.contains(
+        html,
+        "content=\"1200\" property=\"og:image:width\"",
+      )
+      assert string.contains(
+        html,
+        "content=\"627\" property=\"og:image:height\"",
+      )
+      assert string.contains(
+        html,
+        "content=\"" <> address <> "\" property=\"og:url\"",
+      )
+      assert string.contains(
+        html,
+        "href=\"" <> address <> "\" rel=\"canonical\"",
+      )
+      assert string.contains(html, "property=\"og:title\"")
+      assert string.contains(html, "property=\"og:description\"")
+      assert string.contains(
+        html,
+        "content=\"summary_large_image\" name=\"twitter:card\"",
+      )
+    },
+  )
+}
+
+// Both schemes, and a switch between them that needs no script (style.css reads it with :has()).
+pub fn theme_test() {
+  let html = page.fabric()
+  assert string.contains(html, "content=\"dark light\" name=\"color-scheme\"")
+  assert string.contains(html, "id=\"theme\"")
+  assert string.contains(html, "for=\"theme\"")
+}
+
 pub fn every_project_test() {
   assert data.projects != []
   list.each(pages(), fn(p) {
@@ -67,6 +142,14 @@ pub fn no_dead_path_test() {
   list.each(pages(), fn(p) {
     assert !string.contains(p.1, "href=\"/pirsig\"")
     assert !string.contains(p.1, "href=\"/alerts\"")
+  })
+}
+
+// The skills website is on its own name: every design links it there, and none links the old path.
+pub fn skills_own_name_test() {
+  list.each(pages(), fn(p) {
+    assert string.contains(p.1, "href=\"https://skills.piabrota.art\"")
+    assert !string.contains(p.1, "href=\"/skills")
   })
 }
 
@@ -162,6 +245,13 @@ pub fn hermes_page_test() {
   assert string.contains(html, "<pre class=\"yaml\">")
   assert string.contains(html, "model:")
   assert string.contains(html, "hermes-agent.service")
+  // The release tag in the hero, in the YAML and in the link are the same string.
+  let assert Ok(tag) = list.key_find(data.hermes_facts, "version")
+  assert string.starts_with(tag, "v")
+  assert string.contains(data.hermes_service, "  version: " <> tag <> "\n")
+  assert data.hermes_release
+    == "https://github.com/NousResearch/hermes-agent/releases/tag/" <> tag
+  assert string.contains(html, "href=\"" <> data.hermes_release <> "\"")
   assert string.contains(page.fabric(), "href=\"/hermes\"")
 }
 
@@ -182,4 +272,122 @@ pub fn hermes_no_secret_test() {
   list.each(["hermes.env", "TOKEN", "ALLOWED", "PRIVATE KEY"], fn(word) {
     assert !string.contains(text, word)
   })
+}
+
+// Design A links each service on its own name, with its drawn mark, and the hermes tile and
+// /hermes show the hermes mark, not the ☤ glyph.
+pub fn services_test() {
+  assert list.length(data.services) == 6
+  let html = page.fabric()
+  list.each(data.services, fn(s) {
+    assert string.contains(html, "href=\"https://" <> s.host <> "/\"")
+    assert string.contains(html, "logo-mark logo-mark-" <> s.name)
+  })
+  assert string.contains(html, "logo-mark logo-mark-hermes")
+  assert string.contains(page.hermes(), "logo-mark logo-mark-hermes")
+  assert !string.contains(page.hermes(), "☤")
+}
+
+// Design A frames marola's embeddable map: one iframe per language, each in the embed's own code,
+// lazy, and no script of ours.
+pub fn marola_embed_test() {
+  list.each(
+    [
+      #(page.fabric(), "en"),
+      #(page.fabric_in("pt-BR"), "pt-BR"),
+      #(page.fabric_in("zh-CN"), "zh-Hant"),
+      #(page.fabric_in("ja-JP"), "ja"),
+    ],
+    fn(p) {
+      let #(html, lang) = p
+      assert string.contains(
+        html,
+        "src=\"https://marola.dev/embed?area=rio&amp;lang=" <> lang <> "\"",
+      )
+      assert string.contains(html, "class=\"map-frame\"")
+      assert string.contains(html, "loading=\"lazy\"")
+    },
+  )
+}
+
+// The metrics page and the OpenRig UI are public in the current vhost configuration.
+pub fn metrics_public_test() {
+  let assert Ok(metrics) =
+    list.find(data.services, fn(s) { s.name == "metrics" })
+  assert metrics.access == "public"
+  let assert Ok(rig) = list.find(data.services, fn(s) { s.name == "openrig" })
+  assert rig.access == "public"
+}
+
+// Only a project in the org's own repository, named like it, has commit counts: not hermes (a card
+// for nix-os), not a personal repository, not a closed one.
+pub fn commits_belong_to_own_repositories_test() {
+  list.each(data.projects, fn(p) {
+    let own =
+      p.origin == "own" && p.repo == "https://github.com/piabrota/" <> p.name
+    assert { p.commits != None } == own
+  })
+  assert data.commits_as_of != ""
+}
+
+// A card with counts shows both numbers, as data.nix has them; a project without shows none: the
+// page has exactly one count line for each project that has counts, and no zero in its place.
+pub fn commits_test() {
+  let with =
+    list.filter_map(data.projects, fn(p) {
+      case p.commits {
+        Some(c) -> Ok(#(p.name, c))
+        None -> Error(Nil)
+      }
+    })
+  assert list.length(with) == 11
+  // Every design shows the line once a project: on a tile (A, B) or on a row of the terminal (C).
+  list.each(pages(), fn(p) {
+    list.each(with, fn(entry) {
+      let #(_, c) = entry
+      assert string.contains(
+        p.1,
+        int.to_string(c.human)
+          <> " human · "
+          <> int.to_string(c.agent)
+          <> " agent",
+      )
+    })
+    assert list.length(string.split(p.1, "class=\"commits\""))
+      == list.length(with) + 1
+    assert string.contains(
+      p.1,
+      "title=\"Commits on the default branch, as of "
+        <> data.commits_as_of
+        <> ".",
+    )
+  })
+}
+
+// The repositories show once: the tiles hold every fact, and there is no second list of them.
+pub fn projects_once_test() {
+  list.each(pages(), fn(p) {
+    assert !string.contains(p.1, "id=\"inventory\"")
+    assert !string.contains(p.1, "href=\"#inventory\"")
+    assert string.contains(p.1, "id=\"projects\"")
+    list.each(data.projects, fn(project) {
+      assert string.contains(p.1, string.replace(project.blurb, "'", "&#39;"))
+    })
+  })
+  list.each([page.fabric(), page.index()], fn(html) {
+    assert list.length(string.split(html, "class=\"tile\""))
+      == list.length(data.projects) + list.length(data.closed) + 1
+    list.each(data.projects, fn(project) {
+      assert string.contains(html, "href=\"" <> project.repo <> "\"")
+      assert string.contains(html, "last push " <> project.pushed)
+    })
+  })
+}
+
+// The labels come in every language; the numbers are the same in all four.
+pub fn commits_languages_test() {
+  assert string.contains(page.fabric_in("pt-BR"), " humano · ")
+  assert string.contains(page.fabric_in("zh-CN"), " 人类 · ")
+  assert string.contains(page.fabric_in("ja-JP"), " 人間 · ")
+  assert string.contains(page.fabric_in("ja-JP"), "コミット")
 }

@@ -3,7 +3,7 @@
 [English](RUNTIMES.md)
 
 Runtime é o programa que um seat roda. O campo `runtime:` do membro, na spec de uma rig, o nomeia.
-O OpenRig traz seis embutidos (como lidos na v0.7.7): `claude-code`, `codex`, `pi`, `omp`, `terminal` e `stub`. Ele
+O OpenRig 0.7.28 traz seis embutidos: `claude-code`, `codex`, `pi`, `omp`, `terminal` e `stub`. Ele
 também carrega harnesses da comunidade, que a spec nomeia como `runtime: <nome>`. Esta página os
 compara e diz quais esta máquina roda. O resto da instalação do OpenRig está em
 [`OPENRIG.md`](OPENRIG.md).
@@ -98,9 +98,9 @@ Um nome só chega a um seat se o daemon o tem e o operador o nomeia em
 **Estado.** `~/.claude` e `~/.claude.json` (aqui `HOME` é `/var/lib/openrig`) e
 `<cwd>/.claude/settings.local.json`, onde o OpenRig põe seus hooks e o coletor da status line.
 
-**Nesta máquina.** A rig de port `wave-forecaster-dev` (porter e auditor) o roda depois deste PR, e
-só quando `piabrota.openrig.waveForecaster.enable` está ligado, o que não está. Os detalhes estão em
-"Claude Code nesta máquina", abaixo. **Não rodou:** nenhum seat Claude de verdade.
+**Nesta máquina.** A rig de port `wave-forecaster-dev` (porter e auditor) o roda, quando
+`piabrota.openrig.waveForecaster.enable` está ligado, o que está no piabrota2 desde 2026-11-07. Os
+detalhes estão em "Claude Code nesta máquina", abaixo. **Não rodou:** nenhum seat Claude de verdade.
 
 ## `codex`
 
@@ -138,6 +138,41 @@ nesta máquina. A postura de permissão dele não tem meio-termo: `builtin:auto`
 
 **Nesta máquina.** Não instalado. Não existe rota da assinatura do Claude para o Codex: o seat
 precisaria de um login próprio da OpenAI, que o dono não deu.
+
+### Viabilidade para a rig de port do wave forecaster
+
+Os dois seats de `wave-forecaster-dev` podem usar `runtime: codex` e `model: gpt-6-luna`.
+O [adaptador do OpenRig 0.7.28][codex-adapter] passa o modelo ao Codex com `-m` e aceita
+`CODEX_HOME` no nível da rig. A rig de integração tem configuração omp própria e usa uma
+chave de API do OpenCode Go. Remover as chaves dos provedores de todo o serviço também
+afetaria outras rigs.
+
+Um teste local com o Codex CLI 0.173.0-alpha.4.1 retornou `LUNA_OK` sem
+`OPENAI_API_KEY`, `CODEX_API_KEY` e `OPENAI_ACCESS_TOKEN`, com
+`forced_login_method = "chatgpt"` e `codex exec --model gpt-6-luna`. O resultado confirma
+o acesso ao modelo para a conta ChatGPT testada. O seat do OpenRig e o piabrota2 ainda
+precisam de teste.
+
+1. Fixe uma versão do Codex CLI com suporte a Luna no serviço OpenRig e no perfil de
+   pacotes do usuário `openrig`. Compare os closures do sistema piabrota2 antes do deploy.
+2. Defina o `CODEX_HOME` da rig de port em um diretório privado e persistente dentro de
+   `/var/lib/openrig`. Nesse diretório, configure `cli_auth_credentials_store = "file"` e
+   `forced_login_method = "chatgpt"`. Como `openrig`, o operador conclui
+   `codex login --device-auth` com uma conta ChatGPT que tenha acesso ao Luna. Mantenha
+   o cache OAuth fora do Git e do Nix store. Deixe as chaves de API da OpenAI fora do ambiente dos seats.
+3. Valide e gere o plano de uma rig de teste. Confira se os dois seats concluem um turno com
+   Luna sob `openrig.service`, recebem as instruções de suas funções e executam as verificações
+   previstas. As regras de bloqueio gerenciadas são específicas do Claude. Verifique as
+   restrições equivalentes com as opções de sandbox e aprovação do Codex antes de habilitar
+   o trabalho sem supervisão.
+4. Pause o keeper durante a troca. Ele prefere `rig up --existing`, que pode restaurar o
+   runtime antigo do snapshot. Depois de salvar o trabalho em andamento, arquive a rig antiga,
+   importe a spec validada e confira se o keeper reinicia a rig com Codex antes de voltar
+   ao trabalho sem supervisão.
+
+[codex-adapter]: https://github.com/mvschwarz/openrig/blob/v0.7.28/packages/daemon/src/adapters/codex-runtime-adapter.ts
+[Login com ChatGPT e armazenamento de credenciais](https://learn.chatgpt.com/docs/auth#login-on-headless-devices) ·
+[IDs de modelos no Codex](https://learn.chatgpt.com/docs/models)
 
 ## `pi`
 
@@ -213,12 +248,14 @@ próprias (`hermes/omp.yml`) que um repositório clonado não afrouxa. Uma execu
   agent_ref: "local:../../agents/builder"
   profile: default
   runtime: omp
-  model: anthropic/claude-sonnet-5-5   # `anthropic/<id>`: a forma para a qual o runner passa a chave
+  model: opencode-go/deepseek-v4.1-flash   # `opencode-go/<id>`: a forma para a qual o runner passa a chave
   cwd: /var/lib/openrig/work
 ```
 
-**Credenciais aqui.** A unit dá a todo seat a `ANTHROPIC_API_KEY`, que guarda o token da assinatura. O
-wrapper a move para `ANTHROPIC_OAUTH_TOKEN` ([`OPENRIG.md`](OPENRIG.md), "The token of the seats").
+**Credenciais aqui.** A unit dá a um seat a `OPENCODE_API_KEY` quando o modelo dele é
+`opencode-go/<id>` (a chave do OpenCode Go, renomeada da `OPENCODE_GO_API_KEY` do Hermes), e a
+`ANTHROPIC_API_KEY` quando o modelo é `anthropic/<id>` ([`OPENRIG.md`](OPENRIG.md), "The token of
+the seats").
 
 **Nesta máquina.** Funciona. `piabrota-dev` e `wave-forecaster-dev-integrate` o usam. A rig de port
 o usava até este PR.
@@ -318,7 +355,7 @@ Nesta máquina a escolha também é uma escolha de memória: o daemon e todos os
 
 Este PR dá à rig de port `runtime: claude-code` (porter e auditor, `model: claude-sonnet-5-5`).
 `piabrota-dev` e `wave-forecaster-dev-integrate` continuam no omp. Tudo fica atrás de
-`piabrota.openrig.waveForecaster.enable`, que continua desligado.
+`piabrota.openrig.waveForecaster.enable`, que está ligado no piabrota2 desde 2026-11-07.
 
 **O que a opção acrescenta para o Claude.**
 - O `unfree.nix` permite `claude-code` pelo nome e mais nada. `allowUnfree` continua desligado. Um
@@ -358,7 +395,7 @@ o runner do CI o constrói (nada está no `cache.nixos.org`), e o deploy o copia
 
 **O que uma pessoa precisa fazer.**
 1. Definir `piabrota.openrig.waveForecaster.enable = true` em `hosts/piabrota2/default.nix`, fazer o
-   merge e deixar o deploy rodar.
+   merge e deixar o deploy rodar (feito em 2026-11-07, com o keeper de docs/OPENRIG.md).
 2. Uma rig guarda a spec que a criou. As duas rigs wave foram criadas da spec antiga, então rode
    `rig archive wave-forecaster-dev` e depois
    `rig import /etc/openrig/specs/rigs/wave-forecaster-dev/rig.yaml --materialize-only`. Isso cria a

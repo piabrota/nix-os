@@ -8,7 +8,7 @@ small, live machine and its owner's goals, and says why it is in, to try, or out
 here is in [`HERMES.md`](HERMES.md).
 
 **The yardstick.** A Hostinger KVM 1 (1 vCPU, 4 GB of RAM, Hermes capped at 1 GB), NixOS with
-everything declared in `hermes.nix`, Claude Sonnet through the owner's subscription and no other
+everything declared in `hermes.nix`, `deepseek-v4.1-flash` through the owner's OpenCode Go subscription and no other
 provider, Telegram and Discord as the chats, a read-only GitHub token. Out: anything that needs Node, Go,
 Docker or a browser on the box, a paid API, a web dashboard, or that phones home; anything without
 an OSI licence. The goals it serves: [marola](https://marola.dev) (bathing water and beach safety
@@ -54,7 +54,7 @@ day; they move.
 - ✅ **Bundled skills**: `github`, `arxiv`, `grounded-citations`, `obsidian`,
   `weekly-review-planning`, `document-to-action-items`, `codebase-inspection` and the rest.
 - ✅ **Optional skills** (`optional-skills/` at the pin, copied into the store): `watchers`,
-  `rss-feeds`, `duckduckgo-search`, `research-paper-writing`, `ast-grep`.
+  `rss-feeds`, `research-paper-writing`, `ast-grep`. DuckDuckGo search is a web provider since v0.23.0.
 - ✅ **MCP servers** from the approved catalog (`optional-mcps/`), remote, no key:
   [DeepWiki](https://mcp.deepwiki.com) and [Context7](https://context7.com).
 - ✅ **Identity and brief**: `hermes/SOUL.md` (rules from piabrota's dogma) and `hermes/AGENTS.md`.
@@ -73,9 +73,9 @@ Each is in `hermes.nix`, with the reason next to it.
 
 | Setting | Here | Default | Why |
 |---|---|---|---|
-| `model.provider`, `model.default` | `anthropic`, `claude-sonnet-5-5` | | Sonnet through the subscription |
-| `fallback_providers`, `delegation.fallback_providers` | `[ ]` | | Claude only: no other provider, ever |
-| `delegation.model`, `auxiliary.title_generation.model`, `auxiliary.skills_hub.model`, `auxiliary.goal_judge.model` | `claude-haiku-5-5` | | Haiku for subagents and three cheap side tasks; Sonnet for everything else |
+| `model.provider`, `model.default` | `opencode-go`, `deepseek-v4.1-flash` | | DeepSeek V4.1 Flash through the owner's OpenCode Go subscription |
+| `fallback_providers`, `delegation.fallback_providers` | `[ ]` | | OpenCode Go only: no other provider, ever |
+| `delegation.model`, `auxiliary.title_generation.model`, `auxiliary.skills_hub.model`, `auxiliary.goal_judge.model` | `deepseek-v4.1-flash` | | The same model for subagents, the three cheap side tasks and everything else |
 | `delegation.max_concurrent_children`, `max_iterations`, `max_spawn_depth` | 2, 50, 1 | 10, 250, 1 | Small fan-out for one vCPU and the quota |
 | `agent.max_turns` | 60 | unlimited | A run cannot loop forever |
 | `goals.max_turns` | 6 | 20 | One `/goal` (the Ralph loop) stops after 6 turns until `/goal resume` |
@@ -128,7 +128,7 @@ rules). Prefer the catalog's commit when you pin a plugin from it.
   in the catalog), all four, each at its catalog commit, by the owner's choice: `inbox` (`hermes
   inbox`, a read-only list of failed cron jobs and stalled subagents), `telegram-business` (reply
   drafts for a Telegram Business account; inert without one), `workflow-record` (records a browser
-  workflow; inert, no browser here) and `github-copilot` (a model provider; inert, Anthropic only).
+  workflow; inert, no browser here) and `github-copilot` (a model provider; inert, OpenCode Go only).
 - ✅ [itpartypattaya/hermes-cron](https://github.com/itpartypattaya/hermes-cron) (MIT, v1.5.2, in
   the catalog): a skill for cheap cron jobs (`no_agent`, `wakeAgent`, `[SILENT]`). Its doctor
   script needs `python3`, which Hermes's `PATH` does not have here.
@@ -156,6 +156,19 @@ rules). Prefer the catalog's commit when you pin a plugin from it.
   model on every turn), llmslim (numpy and scikit-learn from PyPI), tameru (overrides private
   Hermes methods), discord-tps, session-mirror and hermes-discord-rpc (bot presence or the desktop
   app), redaction-pack (vendors this box does not use).
+- ⛔ [xerj-org/xerj](https://github.com/xerj-org/xerj) (Apache-2.0; the XERJ Corpus Hub, a CLI and
+  an MCP tool that answers from packs of public security corpora). Checked on 2026-11-11 and left
+  out for now. The installer (`curl -fsSL https://xerj.org/get | sh`) was read, not run. It
+  downloads one release archive from GitHub, compares its SHA-256 with a file of the same
+  release, and writes `~/.local/bin/xerj`. It needs no root and edits no shell file. Reasons to
+  wait: the latest release is a release candidate (`v1.0.0-rc.101`); the repository is four
+  months old and belongs to a user account; the checksum shows that the file is whole, not who
+  made it, and no signature check was found; nobody audited the binary, and it starts a local node
+  (port 9200) and pulls packs from the network; its memory use against the 8 GB limit of
+  `hermes-agent` is not measured; the hub is a third-party aggregator, so it is not an official
+  source for alerts. A `curl | sh` install also breaks "tools come pinned from Nix" and the deny
+  list. To adopt it: a nix-os PR that pins one release by hash, off by default, with a measured
+  memory figure.
 
 - ✅ [scross01/hermes-custom-dangerous-patterns-plugin](https://github.com/scross01/hermes-custom-dangerous-patterns-plugin)
   (MIT, v0.5.2): a `pre_tool_call` hook that blocks terminal commands by regex. Here it enforces

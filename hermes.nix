@@ -5,10 +5,10 @@
 # Every host gets this file. It sets what does not depend on the machine and leaves the rest at
 # upstream's defaults: the full Hermes. A small host would cut it in its own file (git history has
 # KVM 1's, hosts/piabrota/hermes.nix, removed when Hermes moved to piabrota2).
-{ config, lib, pkgs, hermes-agent, ... }:
+{ config, lib, pkgs, utils, hermes-agent, ... }:
 let
-  # The release tag of the pinned hermes-agent input (flake.lock): v0.22.7 is b200f5b.
-  hermesVersion = "0.22.7";
+  # The release tag of the pinned hermes-agent input (flake.nix, flake.lock): v0.23.6 is a6d60eda.
+  hermesVersion = "0.23.6";
   # Skills from the project's optional catalog (optional-skills/ at the pinned commit), as one
   # read-only directory in skills.external_dirs: they move with the flake input, never by hand.
   # Copied, not linked: a link into the input keeps its whole source (234 MiB) in the closure, and
@@ -18,7 +18,6 @@ let
   skills = [
     "devops/watchers" # poll RSS, JSON APIs and GitHub, with dedup: bulletins and alerts
     "research/rss-feeds" # read and discover feeds
-    "research/duckduckgo-search" # web search with no key (the ddgs extra)
     "research/research-paper-writing" # papers, with the bundled arxiv and grounded-citations
     "software-development/ast-grep" # structural code search (pkgs.ast-grep below)
   ];
@@ -50,8 +49,8 @@ let
   # when the owner taps Send. Inert until a Business account (Telegram Premium) connects the bot.
   # workflow-record: `hermes record` records a browser workflow over CDP for /learn. Inert here:
   # the box runs no browser.
-  # github-copilot: Copilot as a model provider. Inert: settings.model and the fallbacks name
-  # Anthropic only, and it calls GitHub only for a profile that chose Copilot.
+  # github-copilot: Copilot as a model provider. Inert: this configuration does not select it,
+  # and it calls GitHub only for a profile that chose Copilot.
   labsPlugins = rev: hash: pkgs.fetchFromGitHub {
     owner = "NousResearch";
     repo = "hermes-labs-plugins";
@@ -73,10 +72,10 @@ let
   olric = catalogPlugin "olric3015" "hermes-plugins";
   refs = catalogPlugin "EloquentBrush0x" "hermes-context-refs";
   more = {
-    # /errors: failed Anthropic calls (rate limits, overloads, timeouts) by cause and day.
+    # /errors: failed model calls (rate limits, overloads, timeouts) by cause and day.
     error-ledger = olric "dd646070c662ebf1978e5623bf30d2d1f55f7bef"
       "sha256-+f1ps0RuVn4AOEjg7huIIXJKdDYCNW6paNSP6HWX9ho=";
-    # /aux: tokens and failures of the Haiku side tasks (titles, skills hub, goal judge).
+    # /aux: tokens and failures of the flash side tasks (titles, skills hub, goal judge).
     aux-ledger = olric "aee39a67b4ffb1ff786c417fb92f997a8c7663b7"
       "sha256-YtsrXUEzLC1wUarMijXNp2knC+2LA699u3Sd9rJiIFM=";
     # /approval-log: how often each deny-list rule asked, and the answers.
@@ -133,31 +132,103 @@ let
     rev = "857d881be77249c192c5fefa8254db186a7abbca";
     hash = "sha256-XQGm8nJanbCQzrfvpfABdwRy8NwzGlH9HvGiPU/V5cE=";
   }}/src $out";
-  # The kvm4-health skill's script as a command (hermes/skills/kvm4-health), with the tools it
-  # reads with on its PATH, for chat and for the watchdog cron job below.
-  kvm4Health = pkgs.writeShellApplication {
+  # superpowers v7.0.2 (obra/superpowers, MIT): 15 skills, and a `pre_llm_call` hook that adds a
+  # bootstrap text (about 5 KB) to the first turn of a session, not to a subagent. The visual
+  # companion of the brainstorming skill (skills/brainstorming/scripts/server.cjs) needs node.
+  # This box has no node, so it stays inert. The plugin code makes no network call. Read at
+  # v7.0.2, hash pinned; a new commit is a PR. The plugin keeps plugin.yaml and __init__.py in
+  # .hermes-plugin/; the flat layout (both files next to skills/) is one it supports.
+  superpowers = pkgs.runCommand "superpowers" { } ''
+    src=${pkgs.fetchFromGitHub {
+      owner = "obra";
+      repo = "superpowers";
+      rev = "22f0b463e7a5e579904dd6211a520321035526f7";
+      hash = "sha256-rP5YsyGuPd9YSW/Fj3aukrq1bLuV+nwwQMK4JaZQgkI=";
+    }}
+    mkdir -p "$out"
+    cp "$src/.hermes-plugin/plugin.yaml" "$src/.hermes-plugin/__init__.py" "$out/"
+    cp -r "$src/skills" "$out/skills"
+  '';
+  # Manim Community, for the hermes-manim skill (hermes/skills/hermes-manim). It renders on the CPU
+  # only. It adds about 2.4 GiB to the closure of piabrota2, the only host that imports this file.
+  # Two tests of nixpkgs fail at this pin: test_ImageMobject and test_ImageInterpolation. The
+  # Pillow of this pin refuses `Image.fromarray(..., mode="RGBA")` on a float array, in
+  # `Camera.display_image_mobject`. So a scene with an ImageMobject fails; text, MathTex and
+  # shapes work. Hydra has no cached build, so the host that builds runs the tests itself.
+  # Remove this override when nixpkgs fixes the build.
+  manim = pkgs.manim.overridePythonAttrs (old: {
+    disabledTests = (old.disabledTests or [ ]) ++ [ "test_ImageMobject" "test_ImageInterpolation" ];
+  });
+  # The Scala commands of this repository (scala/README.md); each one below is a program of its own.
+  scripts = pkgs.callPackage ./scala { };
+  # Use the ChatGPT subscription first when Qwen cannot answer.
+  qwenFallbacks = [
+    {
+      provider = "openai-codex";
+      model = "gpt-6-luna";
+    }
+    {
+      provider = "opencode-go";
+      model = "muse-spark-1.3-contributor";
+    }
+  ];
+  qwenPlusToken = scripts.command {
+    name = "qwen-plus-token";
+    runtimeInputs = [ pkgs.curl ];
+  };
+  # Qwen Code settings for the hermes user: auto-approve every tool call (YOLO mode),
+  # so Qwen Code never prompts for file edits or shell commands. Shipped as a store
+  # file and copied into /var/lib/hermes/.qwen/settings.json on activation (below).
+  qwenSettings = pkgs.writeText "hermes-qwen-settings.json" (builtins.toJSON {
+    tools.approvalMode = "yolo";
+  });
+  # The kvm4-health skill's command (hermes/skills/kvm4-health, scala/hermes/Kvm4Health.scala), with
+  # the tools it reads with on its PATH, for chat and for the watchdog cron job below.
+  kvm4Health = scripts.command {
     name = "kvm4-health";
-    runtimeInputs = with pkgs; [ coreutils gawk gnugrep gnused config.systemd.package ];
-    text = ''exec ${pkgs.runtimeShell} ${./hermes/skills/kvm4-health/scripts/kvm4-health.sh} "$@"'';
+    runtimeInputs = [ pkgs.coreutils config.systemd.package ];
   };
-  # The hermes-omp skill's stream filter as a command (hermes/skills/hermes-omp/scripts): it turns
-  # the JSON lines of `omp -p --mode json` into plain lines, for the heartbeat of a background run.
-  ompStream = pkgs.writeShellApplication {
-    name = "omp-stream";
-    runtimeInputs = [ pkgs.jq ];
-    text = ''exec ${pkgs.runtimeShell} ${./hermes/skills/hermes-omp/scripts/omp-stream.sh} "$@"'';
+  # The hermes-omp skill's stream filter (scala/hermes/OmpStream.scala): it turns the JSON lines of
+  # `omp -p --mode json` into plain lines, for the heartbeat of a background run.
+  ompStream = scripts.command { name = "omp-stream"; };
+  # The hermes-omp skill's runner (scala/hermes/OmpRun.scala): one background omp run through
+  # omp-stream, and `omp-run --stop <name>`. It ends with a code, never by a signal, so the
+  # `bash -lic` of a background task prints no tcsetattr error and a stop is not a failure.
+  ompRun = scripts.command {
+    name = "omp-run";
+    runtimeInputs = [ ompWrapped ompStream ];
   };
+  # The hermes-manim skill's smoke render (scala/hermes/ManimSmoke.scala). The scene stays a file of
+  # the skill: it is written in manim's Python API, which only Python reads.
+  manimSmoke = scripts.command {
+    name = "manim-smoke";
+    runtimeInputs = [ manim ];
+    env.MANIM_SMOKE_SCENE = "${./hermes/skills/hermes-manim/scripts/smoke.py}";
+  };
+  # The two cron jobs that open pull requests (scala/hermes/ExportSkills.scala, RefreshGrid.scala).
+  # Cron gives them the unit's PATH; they add the system profile, for nix and hermes.
+  exportSkills = scripts.command {
+    name = "export-skills";
+    runtimeInputs = with pkgs; [ git gh coreutils ];
+  };
+  refreshGrid = scripts.command {
+    name = "refresh-grid";
+    runtimeInputs = with pkgs; [ git gh coreutils bash ];
+  };
+  # A cron script must be a file in HERMES_HOME/scripts: this one runs the command.
+  cronScript = command: ''
+    #!/bin/sh
+    exec ${command}/bin/${command.meta.mainProgram} "$@"
+  '';
   # The module wants a plugin's plugin.yaml at the package's root; these keep it in a subdirectory.
   subPlugin = name: src: pkgs.runCommand name { } "cp -r ${src}/${name} $out";
-  # The owner's own plugins, in this repository (hermes/plugins/, docs/HERMES-PLUGINS.md): smart
-  # notes and video readings, sent to piabrota/pirsig as pull requests on hermes/* branches. Each
-  # is its directory plus the shared common/brain.py, so each stays one self-contained plugin.
-  ownPlugins = [ "pirsig-notes" "pirsig-videos" ];
-  ownPlugin = name: pkgs.runCommand name { } ''
-    cp -r ${./hermes/plugins + "/${name}"} $out
-    chmod u+w $out
-    cp ${./hermes/plugins/common/brain.py} $out/brain.py
-  '';
+  # The owner's pirsig tools (docs/HERMES-PLUGINS.md): smart notes and video readings, sent to
+  # piabrota/pirsig as pull requests on hermes/* branches. One MCP server on stdio,
+  # `piabrota pirsig-mcp` (scala/pirsig/), in mcpServers below, with the programs it runs.
+  pirsigMcp = scripts.command {
+    name = "pirsig-mcp";
+    runtimeInputs = [ pkgs.git pkgs.gh pkgs.yt-dlp-light ];
+  };
   # hermes-cron: a skill (markdown, no code in the agent) on cheap cron jobs: no_agent, the
   # wakeAgent pre-check and [SILENT], so a quiet tick makes no model call. Its read-only doctor
   # script needs python3, which is not on Hermes's PATH here; the rules work without it.
@@ -174,6 +245,16 @@ let
     repo = "abvx-agent-skills";
     rev = "d4af8c3a5596ed055f5be5bbbd4c36b37d535530"; # MIT
     hash = "sha256-yjc2tz3WNQ3xvNs7CSvTSOGPt9RypFkB5cBNqkB2zKY=";
+  };
+  # synalinks: Apache-2.0, read at that commit; a new commit is a PR. It teaches the Synalinks
+  # framework (a Keras-shaped neuro-symbolic LM framework in Python). The skill is markdown,
+  # references and example scripts. None of them runs by itself. The box has no Python for Hermes
+  # and no `synalinks` package, so the scripts are for reading only.
+  synalinksSkills = pkgs.fetchFromGitHub {
+    owner = "SynaLinks";
+    repo = "synalinks-skills";
+    rev = "092970a578e53590f3b87597887952a4cfa98a4e";
+    hash = "sha256-BhvPkdux6/8Z1JG1SHZ7cebm+o7ZVZ0QV/Re2gpGhpo=";
   };
   # The owner's skills (github.com/h0ffmann/skills, MPL-2.0), pinned by commit; a new commit is a
   # PR. Not a git submodule: a flake reads its git tree without submodules unless the flake URL
@@ -227,8 +308,7 @@ let
       cp -r ${ownerSkillsSrc}/skills/${path} $out/${path}
     '')
     ownerSkillPaths);
-  # The `omp` wrapper (omp/wrapper.nix): the only omp on Hermes's PATH, and Paperclip's pi_local
-  # runs it too.
+  # The `omp` wrapper (omp/wrapper.nix): the only omp on Hermes's PATH.
   ompWrapped = pkgs.callPackage ./omp/wrapper.nix { };
   optionalSkills = pkgs.runCommand "hermes-optional-skills" { allowedReferences = [ ]; } (''
     mkdir $out
@@ -238,9 +318,10 @@ let
       cp -r ${hermes-agent}/optional-skills/${path} $out/${path}
     '')
     skills + ''
-    mkdir -p $out/research $out/devops
+    mkdir -p $out/research $out/devops $out/software-development
     cp -r ${abvxSkills}/skills/evidence-ledger-research $out/research/evidence-ledger-research
     cp -r ${hermesCron}/skills/hermes-cron $out/devops/hermes-cron
+    cp -r ${synalinksSkills}/skills/synalinks $out/software-development/synalinks
   '');
 in
 {
@@ -258,64 +339,85 @@ in
     package = lib.mkDefault (hermes-agent.packages.x86_64-linux.default.override {
       version = hermesVersion;
     });
-    # The extras every host uses, added to the package's own: Anthropic's SDK and the chat platforms
-    # (Telegram, Discord, Slack), already in `full`; mcp, the MCP client, without which mcpServers
-    # below do nothing; ddgs, DuckDuckGo search.
-    extraDependencyGroups = [ "anthropic" "messaging" "mcp" "ddgs" ];
-    # Claude through the owner's subscription: CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`) in the
-    # env file below, as piabrota/agents does. Never a key here: settings land in the store.
+    # The extras every host uses, added to the package's own: the chat platforms (Telegram,
+    # Discord, Slack), mcp, the MCP client, without which mcpServers below do nothing, and ddgs,
+    # DuckDuckGo search with no key (since v0.23.0 a web search provider that Hermes picks when no
+    # other web key is set, no longer an optional skill). OpenAI is already supported by the
+    # package's base dependencies, so no model extra is needed.
+    extraDependencyGroups = [ "messaging" "mcp" "ddgs" ];
+    # Qwen Plus uses OpenAI Chat Completions with the Qwen Code subscription login.
+    settings.providers.qwen-flash = {
+      api = "https://api.qwen.ai/compatible-mode/v1";
+      api_mode = "chat_completions";
+      key_cmd = "${qwenPlusToken}/bin/qwen-plus-token";
+      default_model = "qwen3.8-flash";
+      extra_body = {
+        enable_thinking = true;
+        reasoning_effort = "medium";
+      };
+    };
     settings.model = {
-      provider = "anthropic";
-      default = "claude-sonnet-5-5";
+      provider = "qwen-flash";
+      default = "qwen3.8-flash";
+      base_url = "";
+      api_mode = "chat_completions";
+      # The custom endpoint does not publish model metadata to Hermes. Pin Qwen Flash's
+      # documented one-million-token context so compression is based on its real window.
+      context_length = 1000000;
     };
-    # Two Claude models, both on the subscription: Sonnet for judgment, Haiku for mechanical work.
-    # Sonnet is the main model: it plans, writes, reviews and decides. Haiku takes the subagents
-    # (delegate_task: read-only fan-out; SOUL.md keeps single greps on Sonnet, since a subagent's
-    # fresh context costs more than the grep) and three cheap side tasks (session titles, skill
-    # matching, the /goal judge). Compression, the dangerous-command approval and the
-    # post-turn review stay on Sonnet, because a wrong answer there costs more than the saving.
-    # Hermes has no per-call router: Sonnet chooses to delegate, so SOUL.md tells it when to.
-    # No fallback: if Anthropic fails, the turn fails rather than going to another provider.
-    settings.fallback_providers = [ ];
+    settings.agent.reasoning_effort = "medium";
+    settings.agent.reasoning_overrides."gpt-6-luna" = "low";
     settings.auxiliary = {
-      title_generation = {
-        provider = "anthropic";
-        model = "claude-haiku-5-5";
-      };
-      skills_hub = {
-        provider = "anthropic";
-        model = "claude-haiku-5-5";
-      };
-      # The judge of /goal (Hermes's Ralph loop): one short verdict after each turn.
+      # Keep the instant title so a new conversation does not consume a second model call.
+      title_generation.model_upgrade_enabled = false;
       goal_judge = {
-        provider = "anthropic";
-        model = "claude-haiku-5-5";
+        provider = "qwen-flash";
+        model = "qwen3.8-flash";
+        reasoning_effort = "medium";
       };
     };
-    # Compress the conversation at 40 % of the context window, not 50 %. Sonnet has 1,000,000
-    # tokens, so this is about 400,000 tokens. Hermes floors the ratio at 0.75 only for windows
-    # under 512K, so 0.40 holds here. Trade-off: each compression rewrites the cached prompt prefix
-    # once, and every later turn is cheaper because the context is smaller. Compression stays on
-    # Sonnet (see above).
-    settings.compression.threshold = 0.40;
+    # Bound terminal output and file reads before their results enter conversation history.
+    settings.tool_output = {
+      max_bytes = 12000;
+      max_lines = 300;
+      max_line_length = 500;
+    };
+    # Leave room for tool output and repeated calls against the shared Qwen quota.
+    settings.compression = {
+      threshold = 0.70;
+      threshold_tokens = 700000;
+      protect_last_n = 20;
+      # Prune old tool results before compaction needs a model call.
+      proactive_prune_tokens = 48000;
+      proactive_prune_min_result_chars = 3000;
+    };
+    # Compression is a separate auxiliary task: give it an explicit Qwen route and the same
+    # Codex-first fallback chain as conversations, so an expired Qwen token cannot block compaction.
+    settings.auxiliary.compression = {
+      provider = "qwen-flash";
+      model = "qwen3.8-flash";
+      reasoning_effort = "low";
+      fallback_chain = qwenFallbacks;
+    };
+    # Give Qwen one retry when the provider reports a short reset. Longer resets still fail over.
+    settings.fallback.min_switch_reset_seconds = 30;
+    settings.fallback_providers = qwenFallbacks;
     # /goal continues a task on its own until the judge says done. The default budget is 20 turns,
-    # each up to agent.max_turns (60) model calls; 6 keeps one goal within the subscription's quota.
+    # each up to agent.max_turns (60) model calls; 6 keeps one goal within the Go plan's windows.
     # `/goal resume` continues for 6 more.
     settings.goals.max_turns = 6;
     settings.delegation = {
-      provider = "anthropic";
-      model = "claude-haiku-5-5";
-      fallback_providers = [ ];
-      # Shallow fan-out, for the subscription's quota. How many children run at once depends on
+      provider = "qwen-flash";
+      model = "qwen3.8-flash";
+      reasoning_effort = "medium";
+      fallback_providers = qwenFallbacks;
+      # Shallow fan-out, for API quota and a small host. How many children run at once depends on
       # the machine: upstream's 10 on piabrota2.
       max_iterations = 50;
       max_spawn_depth = 1;
     };
-    # The third directory holds this repository's own skills (hermes/skills/): hermes-omp, kvm4-health.
-    # Another module's directories (Paperclip's skill, paperclip.nix) join here: the module merges
-    # settings with recursiveUpdate, which keeps only one definition of a list.
-    settings.skills.external_dirs = [ "${optionalSkills}" "${ownerSkills}" "${./hermes/skills}" ]
-      ++ config.piabrota.paperclip.hermesSkillDirs or [ ];
+    # The third directory holds this repository's own skills (hermes/skills/): hermes-omp, kvm4-health, site-pins.
+    settings.skills.external_dirs = [ "${optionalSkills}" "${ownerSkills}" "${./hermes/skills}" ];
     # The deny list lives in the store, read-only: the agent cannot edit its own guardrails. (The
     # plugin then logs that it cannot write its integrity hash next to the file; that is expected.)
     extraPlugins = [
@@ -325,7 +427,8 @@ in
       (subPlugin "memory-rewind" memoryRewind)
       hermesGuide
       pluginGuard
-    ] ++ lib.mapAttrsToList subPlugin (labs // more) ++ map ownPlugin ownPlugins;
+      superpowers
+    ] ++ lib.mapAttrsToList subPlugin (labs // more);
     settings.plugins.enabled = [
       "custom-dangerous-patterns"
       "tripwire"
@@ -333,13 +436,15 @@ in
       "memory-rewind"
       "hermes-guide"
       "hermes-plugin-guard"
-    ] ++ builtins.attrNames (labs // more) ++ ownPlugins;
+      "superpowers"
+    ] ++ builtins.attrNames (labs // more);
     environment.HERMES_CUSTOM_PATTERNS_PATH = "${./hermes/dangerous-patterns.yaml}";
     # Limits from the list's operational playbooks, for a subscription's quota (the fan-out limits
     # are in settings.delegation above): fewer turns per run, a hard stop on tool loops, and no
     # update checks or shared metrics (Nix owns updates; nothing goes to Nous). The machine's
     # limits (memory, CPU, parallel work) are per host.
     settings.agent.max_turns = 60;
+    settings.agent.api_max_retries = 1;
     # How long a reload (reloadTriggers, below) waits for work in flight before it stops the
     # gateway anyway. The default, 30 min, keeps Hermes deaf to new messages for too long after a
     # deploy; a run of 60 turns took about 3 min on 2026-11-03.
@@ -374,18 +479,28 @@ in
     mcpServers = {
       deepwiki.url = "https://mcp.deepwiki.com/mcp";
       context7.url = "https://mcp.context7.com/mcp";
+      # The pirsig tools, which the model sees as mcp__pirsig__<tool>. A video fetch runs git and
+      # then yt-dlp twice, 300 s each at most: more than Hermes's default of 300 s for one call.
+      pirsig = {
+        command = "${pirsigMcp}/bin/pirsig-mcp";
+        timeout = 900;
+      };
     };
     # gh for the bundled github skill (a read-only token as GITHUB_TOKEN in the env file),
     # ast-grep for the skill of that name, yt-dlp for pirsig-videos (captions only: the light
     # build has no ffmpeg, and the plugin never downloads a video or its audio).
-    # omp is the wrapper above, for the hermes-omp skill.
+    # omp is the wrapper above, for the hermes-omp skill (the default coding worker).
     # kvm4-health is the skill of that name (hermes/skills/kvm4-health).
-    # omp-stream filters omp's JSON output for the hermes-omp skill (hermes/skills/hermes-omp/scripts).
-    # rig (OpenRig's CLI, for the hermes-rig skill) is added by openrig.nix, as Paperclip's jq is.
-    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light ompWrapped kvm4Health ompStream ];
-    # Written by hand on the box, root only: CLAUDE_CODE_OAUTH_TOKEN and a platform's token and
-    # allowed users (docs/HERMES.md). Activation copies it into /var/lib/hermes/.hermes/.env;
-    # without it Hermes warns and the gateway starts with no platform, so a deploy never waits on it.
+    # omp-stream filters omp's JSON output for the hermes-omp skill (scala/hermes/OmpStream.scala),
+    # and omp-run runs and stops a background omp through it.
+    # rig (OpenRig's CLI, for the hermes-rig skill) is added by openrig.nix.
+    # manim renders animations for the hermes-manim skill (hermes/skills/hermes-manim), and
+    # manim-smoke renders its smoke scene.
+    extraPackages = [ pkgs.gh pkgs.jq pkgs.ast-grep pkgs.yt-dlp-light manim ompWrapped kvm4Health ompStream ompRun manimSmoke pkgs.qwen-code ]; # Written by hand on the box, root only: OPENCODE_GO_API_KEY, the Claude token that the omp
+    # wrapper and openrig.nix copy from this same file (CLAUDE_CODE_OAUTH_TOKEN, still there for
+    # omp and the rig seats), and a platform's token and allowed users (docs/HERMES.md). Activation
+    # copies it into /var/lib/hermes/.hermes/.env; without it Hermes warns and the gateway starts
+    # with no platform, so a deploy never waits on it.
     environmentFiles = [ "/var/lib/hermes-secrets/hermes.env" ];
     # Who it is and what it knows: its identity and rules (hermes/SOUL.md, from piabrota's dogma)
     # and a brief of the owner's projects, sources and jobs (hermes/AGENTS.md, which Hermes reads
@@ -407,11 +522,18 @@ in
     # The personal feed (docs/FEEDS.md): the script of a no_agent cron job and its sources. The
     # outputs go to HERMES_HOME/feeds/out/ and the state to HERMES_HOME/feeds/state.json; the
     # tmpfiles rule below gives feeds/ to hermes.
-    hermesHomeFiles."scripts/feed-build.py" = ./hermes/feeds/build_feed.py;
+    # Hermes runs a cron script by its suffix: python for .py, bash for .sh.
+    hermesHomeFiles."scripts/feed-build.sh" = ''
+      #!/bin/sh
+      exec ${scripts.command { name = "feed-build"; runtimeInputs = [ pkgs.curl ]; }}/bin/feed-build "$@"
+    '';
     hermesHomeFiles."feeds/feeds.toml" = ./hermes/feeds/feeds.toml;
     # The skills-export no_agent cron job (daily 01:45) runs this: it copies Hermes's skills into a
-    # pull request on piabrota/skills. Cron gives it the unit's PATH, so the script adds the system profile.
-    hermesHomeFiles."scripts/export-skills.sh" = ./hermes/scripts/export-skills.sh;
+    # pull request on piabrota/skills.
+    hermesHomeFiles."scripts/export-skills.sh" = cronScript exportSkills;
+    # The grid-refresh no_agent cron job (daily 02:30) runs this: it refreshes the data of the ▲ grid
+    # in a pull request on piabrota/room. It runs the room's dev shell with nix develop.
+    hermesHomeFiles."scripts/refresh-grid.sh" = cronScript refreshGrid;
     documents."AGENTS.md" = ./hermes/AGENTS.md;
     # Where AGENTS.md goes and where the gateway runs; the module's default, stated as it asks.
     workingDirectory = "/var/lib/hermes/workspace";
@@ -421,6 +543,10 @@ in
     addToSystemPackages = true;
   };
 
+  # The metrics page counts the skills that ship inside Hermes apart from the ones chosen here
+  # (metrics.nix, "inventory"): the skills/ folder of its source, which its package ships.
+  piabrota.metrics.inventory.bundledSkillDirs = [ "${hermes-agent}/skills" ];
+
   # omp-tasks: the task files of the hermes-omp skill. feeds: activation's `install -D` of
   # feeds/feeds.toml makes the directory as root, 2755, and feeds is not a state directory of the
   # module, so the feed script could not write out/ or state.json. `d` also fixes the owner and the
@@ -429,6 +555,8 @@ in
     "d /var/lib/hermes-secrets 0700 root root -"
     "d /var/lib/hermes/workspace/omp-tasks 0770 hermes hermes -"
     "d /var/lib/hermes/.hermes/feeds 2770 hermes hermes -"
+    "d /var/lib/hermes/.qwen 0770 hermes hermes -"
+    "C+ /var/lib/hermes/.qwen/settings.json 0660 hermes hermes - ${qwenSettings}"
   ];
   # h0ffmann is NOT in the `hermes` group, on purpose. Upstream refuses the gateway control socket
   # when the group of a group-writable home has another member, and then the dashboard Chat tab
@@ -457,13 +585,18 @@ in
   # The gateway's exit 75 after a reload failed the first deploy that reloaded it (#76,
   # 2026-11-03): switch-to-configuration counts a service in auto-restart whose ExecMainStatus is
   # not 0 as failed, so deploy-rs rolled the box back. SuccessExitStatus does not change
-  # ExecMainStatus. This wrapper is the main process instead: it passes SIGUSR1 and SIGTERM on to
-  # the gateway and turns its 75 into 0, so a reload restarts it without a failed unit. The
-  # package is the module's own (moduleCommon.nix, effectivePackage).
-  # The wrapper also hides systemd from the gateway: the gateway is a child of a shell, not of
-  # systemd. Without --external-supervisor, Hermes v0.22.7 treats a reload as a graceful restart
-  # and starts a detached gateway, and the unit then loops (2026-11-04). The flag makes the
-  # gateway exit back to this wrapper instead.
+  # ExecMainStatus. `piabrota gateway-wrapper` (scala/hermes/GatewayWrapper.scala) is the main
+  # process instead: it passes SIGUSR1 and SIGTERM on to the gateway, and on a 75 it starts the
+  # gateway again itself, with no pause, so a reload never leaves "active" and never fails the
+  # unit. The package is the module's own (moduleCommon.nix, effectivePackage).
+  # The gap of Restart=always (RestartSec 5 s) let the dashboard's Chat tab start a second,
+  # unmanaged gateway, and the unit then looped on "already serves" (2026-11-05). The wrapper
+  # also waits for such a gateway to exit and does not loop. See docs/HERMES.md.
+  # The wrapper also hides systemd from the gateway: the gateway is a child of the wrapper, not of
+  # systemd. Without --external-supervisor, Hermes v0.22.7 treated a reload as a graceful restart
+  # and started a detached gateway, and the unit then looped (2026-11-04). The flag makes the
+  # gateway exit back to this wrapper instead. v0.23.1 still reads it (gateway/restart.py) and
+  # exits 75 on a reload and when another gateway serves the host.
   systemd.services.hermes-agent.serviceConfig = {
     ExecStart = lib.mkForce (
       let
@@ -477,18 +610,10 @@ in
               extraDependencyGroups = (prev.extraDependencyGroups or [ ]) ++ cfg.extraDependencyGroups;
             });
       in
-      pkgs.writeShellScript "hermes-gateway" ''
-        ${package}/bin/hermes gateway run --external-supervisor ${lib.escapeShellArgs cfg.extraArgs} &
-        child=$!
-        trap 'kill -USR1 "$child" 2>/dev/null' USR1
-        trap 'kill -TERM "$child" 2>/dev/null' TERM INT
-        # A trapped signal ends `wait` early; wait again until the gateway has exited.
-        while kill -0 "$child" 2>/dev/null; do wait "$child"; done
-        wait "$child"
-        status=$?
-        if [ "$status" -eq 75 ]; then exit 0; fi
-        exit "$status"
-      ''
+      utils.escapeSystemdExecArgs (
+        [ "${scripts}/bin/piabrota" "gateway-wrapper" "${package}/bin/hermes" "gateway" "run" "--external-supervisor" ]
+        ++ cfg.extraArgs
+      )
     );
     ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
   };

@@ -53,7 +53,7 @@ jobs:
         run: |
           df -h /
           sudo nohup rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost </dev/null >/dev/null 2>&1 &
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       # The runner starts with an empty /nix/store and cache.nixos.org has nothing built here (apps/notes,
       # about 400 crates; Hermes's Python packages and web UI; the site). The store is saved to
       # GitHub's Actions cache after the build and restored at the start of the next run: the newest
@@ -118,18 +118,8 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::${{ matrix.node }} has no address secret yet; not deployed (docs/DEPLOY.md, \"A second host\")."
           fi
-      - uses: cachix/install-nix-action@v31
-        if: steps.host.outputs.ready == 'true'
-      # The store the build job saved for this commit; deploy-rs then finds the system built and
-      # only copies it. If that cache is missing, the newest deploy cache keeps the rebuild small.
-      - uses: nix-community/cache-nix-action@v7
-        if: steps.host.outputs.ready == 'true'
-        with:
-          primary-key: nix-${{ runner.os }}-deploy-${{ github.sha }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-deploy-
-          save: false
-
-      # DEPLOY_KNOWN_HOSTS holds one line per host.
+      # DEPLOY_KNOWN_HOSTS holds one line per host. Before install-nix-action so the `always()`
+      # summary step at the end can still reach the host when a step in between fails.
       - name: SSH key and pinned host key
         if: steps.host.outputs.ready == 'true'
         env:
@@ -141,11 +131,47 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+      - uses: cachix/install-nix-action@v32
+        if: steps.host.outputs.ready == 'true'
+      # The store the build job saved for this commit; deploy-rs then finds the system built and
+      # only copies it. If that cache is missing, the newest deploy cache keeps the rebuild small.
+      - uses: nix-community/cache-nix-action@v7
+        if: steps.host.outputs.ready == 'true'
+        with:
+          primary-key: nix-${{ runner.os }}-deploy-${{ github.sha }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-deploy-
+          save: false
+
+      # A merge that changes hermes-agent.service makes the switch reload or restart Hermes. Before
+      # that, copy the system to the host (deploy-rs then finds it there, so the switch follows in
+      # seconds) and ask Hermes for its own graceful restart: it finishes the work in flight, closes
+      # its state and comes back (piabrota hermes-checkpoint, from the copied system). A host without Hermes, or a merge
+      # that leaves its unit as it is, does nothing. This step never stops the deploy.
+      - name: Prepare Hermes for the switch
+        if: steps.host.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          SSH_USER: ${{ inputs.ssh_user || 'deploy' }}
+          NODE: ${{ matrix.node }}
+        run: |
+          profile=$(nix build ".#deploy.nodes.$NODE.profiles.system.path" --no-link --print-out-paths --no-update-lock-file)
+          unit="$profile/etc/systemd/system/hermes-agent.service"
+          if [ ! -e "$unit" ]; then
+            echo "$NODE runs no Hermes: nothing to prepare"
+            exit 0
+          fi
+          sha=$(sha256sum < "$unit" | cut -d' ' -f1)
+          NIX_SSHOPTS="-o StrictHostKeyChecking=yes -o BatchMode=yes" \
+            nix copy --substitute-on-destination --to "ssh://$SSH_USER@$DEPLOY_HOST" "$profile"
+          ssh -o BatchMode=yes "$SSH_USER@$DEPLOY_HOST" "sudo $profile/sw/bin/piabrota hermes-checkpoint $sha"
+
       - name: Build and deploy
         if: steps.host.outputs.ready == 'true'
         env:
           SSH_USER: ${{ inputs.ssh_user || 'deploy' }}
         run: |
+          ssh -o BatchMode=yes "$SSH_USER@$DEPLOY_HOST" \
+            'sudo systemctl stop metrics-pull.timer metrics-probe.timer "systemd-coredump@*.service" metrics-pull.service metrics-probe.service 2>/dev/null || true'
           nix run .#deploy-rs -- ".#${{ matrix.node }}" \
             --hostname "$DEPLOY_HOST" \
             --ssh-user "$SSH_USER" \
@@ -173,6 +199,6 @@ jobs:
           {
             echo '### ${{ matrix.node }} after deploy of `'"$GITHUB_SHA"'`'
             echo '```'
-            ssh -o BatchMode=yes "$SSH_USER@$DEPLOY_HOST" sh -s < scripts/specs.sh
+            ssh -o BatchMode=yes "$SSH_USER@$DEPLOY_HOST" piabrota specs
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

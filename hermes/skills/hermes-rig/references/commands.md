@@ -33,7 +33,7 @@ Seat names have the form `pod-member@rig`. In `piabrota-dev`: `dev-builder@piabr
 |`rig crash-cart`|Read-only JSON verdict for a daemon that is down.|allowed|
 |`rig host` (`add`, `select`, `rename`, `pair`, `list`, `doctor`), any `--host <id>`|Other machines over SSH or pairing.|denied|
 |`rig file copy`|Copy files across hosts.|owner|
-|`rig ui open`, `rig tui`, `rig terminal` (`open`, `views`, `status`)|Browser, dashboard and desktop tiles. The web UI is served on `127.0.0.1:7433` for the owner at `https://rig.piabrota.art` (basic auth), or by an SSH tunnel. There is no desktop here.|owner (no use)|
+|`rig ui open`, `rig tui`, `rig terminal` (`open`, `views`, `status`)|Browser, dashboard and desktop tiles. The web UI is served on `127.0.0.1:7433` for the owner at `https://rig.piabrota.art` (no login), or by an SSH tunnel. There is no desktop here.|owner (no use)|
 
 ## Rigs and seats
 
@@ -135,7 +135,7 @@ Seat names have the form `pod-member@rig`. In `piabrota-dev`: `dev-builder@piabr
 |`rig agent-image` (`list show preview create delete pin unpin prune sync`), `rig fork <session>`|Saved images and forks of seats.|owner|
 |`rig policy` (`permissions`, `list`, `show`, `current`)|Read permission policy.|allowed|
 |`rig policy apply`|Apply a permission policy.|denied|
-|`rig compact`, `rig compact-plan`|Claude-only compaction. A Claude seat exists only in the port rig, when `waveForecaster` is on (off today).|owner (no use)|
+|`rig compact`, `rig compact-plan`|Claude-only compaction. A Claude seat exists only in the port rig, when `waveForecaster` is on (on today).|owner (no use)|
 |`rig restore-packet` (`write`, `read`, `validate`)|Cross-runtime restore packets.|owner|
 
 ## Contact and network surfaces

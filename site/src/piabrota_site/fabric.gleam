@@ -2,14 +2,14 @@
 //// tags, the anchors, and the sections in order. The tiles sit in the lanes of the profile's
 //// "How it fits" figure. Served at /.
 
-import gleam/int
 import gleam/list
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
 import piabrota_site/community
-import piabrota_site/data.{type Closed, type Project}
+import piabrota_site/data.{type Service}
 import piabrota_site/i18n
+import piabrota_site/marks
 import piabrota_site/parts
 
 pub fn view(lang: String) -> Element(msg) {
@@ -34,110 +34,90 @@ pub fn view(lang: String) -> Element(msg) {
       ]),
     ]),
     html.main([], [
-      html.section([attribute.class("wrap"), attribute.id("projects")], [
-        parts.section_head(
-          i18n.t(lang, "head.projects"),
-          i18n.t(lang, "note.projects"),
-        ),
-        html.p([attribute.class("sub")], [
-          html.text(i18n.t(lang, "sub.projects")),
-        ]),
-        ..list.append(
-          list.map(data.lanes, fn(lane) {
-            let projects = parts.in_lane(lane.id)
-            html.div([attribute.class("lane")], [
-              html.h3([], [
-                html.text(i18n.fact(lang, "lane." <> lane.id, lane.label)),
-                html.span([attribute.class("count")], [
-                  html.text(int.to_string(list.length(projects))),
-                ]),
-              ]),
-              html.ul(
-                [attribute.class("tiles")],
-                list.map(projects, tile(_, lang)),
-              ),
-            ])
-          }),
-          [closed_lane(lang)],
-        )
-      ]),
+      services(lang),
+      map(lang),
+      community.projects(lang),
       ..community.sections(lang)
     ]),
     parts.foot("fabric", lang),
   ])
 }
 
-/// The projects that are not FOSS yet. Their tiles link nowhere: the repositories are private.
-fn closed_lane(lang: String) -> Element(msg) {
-  html.div([attribute.class("lane")], [
-    html.h3([], [
-      html.text(i18n.t(lang, "closed.lane")),
-      html.span([attribute.class("count")], [
-        html.text(int.to_string(list.length(data.closed))),
-      ]),
-    ]),
+/// What piabrota2 serves on its own names: one link card each, with its mark and whether it needs
+/// the login.
+fn services(lang: String) -> Element(msg) {
+  html.section([attribute.class("wrap"), attribute.id("services")], [
+    parts.section_head(
+      i18n.t(lang, "head.services"),
+      i18n.t(lang, "note.services"),
+    ),
     html.ul(
-      [attribute.class("tiles")],
-      list.map(data.closed, closed_tile(_, lang)),
+      [attribute.class("services")],
+      list.map(data.services, service(_, lang)),
     ),
   ])
 }
 
-fn closed_tile(p: Closed, lang: String) -> Element(msg) {
-  html.li([attribute.class("tile"), attribute.data("name", p.name)], [
-    html.div([attribute.class("tile-top")], [
-      html.span(
-        [attribute.class("project-logo glyph"), attribute.aria_hidden(True)],
-        [html.text(p.glyph)],
-      ),
-      html.div([attribute.class("tile-tags")], [
-        html.span([], [html.text(i18n.t(lang, "closed.tag"))]),
-        html.span([], [html.text(p.lang)]),
+fn service(s: Service, lang: String) -> Element(msg) {
+  let mark = case marks.for(s.name, 52) {
+    Ok(mark) -> mark
+    Error(Nil) -> element.none()
+  }
+  html.li([attribute.class("service"), attribute.data("name", s.name)], [
+    mark,
+    html.div([attribute.class("service-body")], [
+      html.h3([], [
+        html.a(
+          [
+            attribute.class("tile-link"),
+            attribute.href("https://" <> s.host <> "/"),
+          ],
+          [html.text(s.label)],
+        ),
+        html.span([attribute.class("access is-" <> s.access)], [
+          html.text(i18n.t(lang, "access." <> s.access)),
+        ]),
       ]),
-    ]),
-    html.h4([], [html.text(p.name)]),
-    html.p([attribute.class("blurb")], [
-      html.text(i18n.fact(lang, "project." <> p.name, p.blurb)),
+      html.p([attribute.class("blurb")], [
+        html.text(i18n.fact(lang, "service." <> s.name, s.blurb)),
+      ]),
+      html.span([attribute.class("host")], [html.text(s.host <> " ↗")]),
     ]),
   ])
 }
 
-/// A tile: the tags, the name, the blurb. The name's link covers the whole tile, as on
-/// closed-source; `tile_href` always has somewhere to go.
-fn tile(p: Project, lang: String) -> Element(msg) {
-  html.li(
-    [
-      attribute.class("tile"),
-      attribute.data("state", parts.state_class(p.state)),
-      attribute.data("name", p.name),
-    ],
-    [
-      html.div([attribute.class("tile-top")], [
-        parts.logo(p),
-        html.div([attribute.class("tile-tags")], [
-          parts.pill(p.state, lang),
-          html.span([], [html.text(p.lang)]),
-          html.span([], [html.text(i18n.t(lang, "origin." <> p.origin))]),
-        ]),
+/// marola's embeddable map (marola-site's ADR 0008): an iframe of `/embed`, the chrome-less page.
+/// It shows Rio de Janeiro, where this site is made, and its look stays marola's.
+fn map(lang: String) -> Element(msg) {
+  html.section([attribute.class("wrap"), attribute.id("map")], [
+    parts.section_head(i18n.t(lang, "head.map"), i18n.t(lang, "note.map")),
+    html.p([attribute.class("sub")], [html.text(i18n.t(lang, "sub.map"))]),
+    html.div([attribute.class("map-frame")], [
+      html.iframe([
+        attribute.src(
+          "https://marola.dev/embed?area=rio&lang=" <> embed_lang(lang),
+        ),
+        attribute.title(i18n.t(lang, "map.title")),
+        attribute.attribute("width", "100%"),
+        attribute.attribute("height", "560"),
+        attribute.attribute("loading", "lazy"),
+        attribute.attribute("referrerpolicy", "no-referrer"),
       ]),
-      html.h4([], [
-        html.a([attribute.class("tile-link"), attribute.href(tile_href(p))], [
-          html.text(p.name),
-        ]),
+    ]),
+    html.p([attribute.class("map-note")], [
+      html.a([attribute.href("https://marola.dev/?area=rio")], [
+        html.text(i18n.t(lang, "map.link")),
       ]),
-      html.p([attribute.class("blurb")], [
-        html.text(i18n.fact(lang, "project." <> p.name, p.blurb)),
-      ]),
-      html.span([attribute.class("meta")], [
-        html.text(p.licence <> " · " <> p.where),
-      ]),
-    ],
-  )
+    ]),
+  ])
 }
 
-fn tile_href(p: Project) -> String {
-  case p.href {
-    "" -> p.repo
-    href -> href
+/// marola's own language codes; its Chinese is Traditional, the closest it serves to this page's.
+fn embed_lang(lang: String) -> String {
+  case lang {
+    "pt-BR" -> "pt-BR"
+    "ja-JP" -> "ja"
+    "zh-CN" -> "zh-Hant"
+    _ -> "en"
   }
 }

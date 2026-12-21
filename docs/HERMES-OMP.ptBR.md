@@ -1,12 +1,13 @@
-# omp, o trabalhador de código padrão: ver e ajustar
+# omp, o trabalhador de código nos outros modelos: ver e ajustar
 
 English: [HERMES-OMP.md](HERMES-OMP.md) (este arquivo vem primeiro; o inglês é o espelho).
 
 ## A regra
 
-Toda tarefa que escreve ou revisa código, configuração ou scripts passa pelo omp (oh-my-pi). O
-Hermes escreve um arquivo de tarefa e roda o omp. O Hermes lê o diff. Depois o Hermes faz o commit,
-o push de um branch `hermes/*` e abre o pull request.
+Toda tarefa que escreve ou revisa código, configuração ou scripts passa pelo omp (oh-my-pi), em
+todos os modelos. O modelo padrão é o `deepseek-v4.1-flash`. Este documento é o lado do omp. O Hermes escreve um arquivo de tarefa e roda o omp. O
+Hermes lê o diff. Depois o Hermes faz o commit, o push de um branch `hermes/*` e abre o pull
+request.
 
 O Hermes não escreve código com as próprias ferramentas de arquivo. O omp nunca faz push e nunca
 chama o `gh`.
@@ -15,7 +16,7 @@ O Hermes edita à mão só em dois casos: um arquivo Markdown sem código, e um 
 do omp. No segundo caso, o Hermes avisa no chat. O omp não roda para conversa, notas ou pesquisa.
 
 O procedimento é a skill `hermes-omp`: [`hermes/skills/hermes-omp/SKILL.md`](../hermes/skills/hermes-omp/SKILL.md).
-A configuração está em [HERMES.ptBR.md](HERMES.ptBR.md#omp-o-trabalhador-de-código). A skill também é
+A configuração está em [HERMES.ptBR.md](HERMES.ptBR.md#omp-o-trabalhador-de-código-nos-outros-modelos). A skill também é
 um comando: `/hermes-omp` no Telegram e `/skill` no Discord.
 
 ## O que você vê no chat
@@ -39,14 +40,15 @@ home do Hermes. O comando `omp --export <session>` escreve uma sessão em HTML (
 
 ## Ver o omp trabalhar
 
-O Hermes roda o omp em segundo plano e passa a saída dele pelo `omp-stream`:
+O Hermes roda o omp em segundo plano com o `omp-run`, que passa a saída dele pelo `omp-stream`:
 
 ```
-omp -p --mode json --no-title --max-time 15m < task.md 2>&1 | omp-stream
+omp-run <nome> --max-time 15m      # omp -p --mode json --no-title --max-time 15m < omp-tasks/<nome>.md 2>&1 | omp-stream
+omp-run --stop <nome>              # para essa execução e espera ela terminar
 ```
 
 O `--mode json` faz o omp escrever um evento JSON por linha. O `omp-stream`
-([`hermes/skills/hermes-omp/scripts/omp-stream.sh`](../hermes/skills/hermes-omp/scripts/omp-stream.sh),
+(`piabrota omp-stream`, [`scala/hermes/OmpStream.scala`](../scala/hermes/OmpStream.scala),
 um comando no PATH do Hermes, em `hermes.nix`) escreve uma linha de texto por evento, na hora:
 
 ```
@@ -66,9 +68,35 @@ O Hermes inicia a execução com `terminal(background=true, notify=true, heartbe
 heartbeat entrega as linhas novas ao chat. Cada heartbeat custa um turno do Hermes: uma execução de
 15 minutos custa até 8 turnos. O filtro não chama nenhum modelo.
 
-Teste: `sh hermes/skills/hermes-omp/scripts/test-omp-stream.sh` (precisa de `jq`). Ele roda uma
-execução gravada (`scripts/fixtures/`) e mais três casos: uma linha que não é JSON, um erro de
+Teste: `scala/hermes/OmpStream.test.scala` (`just scala-test`). Ele roda uma execução gravada
+(`OmpStreamFixture`) e mais casos, entre eles uma linha que não é JSON, um erro de
 ferramenta e um segredo.
+
+### Como uma execução termina
+
+O `omp-run` (`piabrota omp-run`, [`scala/hermes/OmpRun.scala`](../scala/hermes/OmpRun.scala),
+um comando no PATH do Hermes, em `hermes.nix`) escreve uma última linha quando o omp não terminou,
+e depois o arquivo de progresso `omp-tasks/<nome>.progress`:
+
+|Última linha|Saída|Causa|
+|---|---|---|
+|`omp-run: stopped on request (omp-run --stop <nome>)`|0|O Hermes parou a execução, por exemplo para recomeçar com uma tarefa nova|
+|`omp-run: stopped by SIGTERM, not by omp-run --stop: ...`|143|Um restart do `hermes-agent`, um deploy, ou um kill da tarefa em segundo plano|
+|`omp-run: stopped by the time limit ...`|124|`--max-time`, ou o teto de 35 minutos do wrapper|
+|`omp-run: omp was killed (SIGKILL ...)`|137|Falta de memória, ou 30 segundos depois do limite de tempo|
+|`omp-run: omp was stopped by signal <n>`|128 + n|Um sinal mandado só para o omp|
+
+O Hermes inicia um comando em segundo plano como `bash -lic`, sem terminal. Antes do `omp-run`, o
+Hermes escrevia o pipeline ele mesmo e parava uma execução com `pkill -f <arquivo da tarefa>` ou
+`kill <pid>`. O sinal matava o pipeline, o bash escrevia `tcsetattr: Inappropriate ioctl for
+device`, e a tarefa terminava como falha com saída 143, mesmo quando o Hermes tinha parado de
+propósito (2026-11-05, a execução das métricas). O `omp-run` pega SIGTERM, SIGINT e SIGHUP, manda
+SIGTERM ao omp, deixa o `omp-stream` escrever as últimas linhas e sai com um código, então o bash
+não escreve a linha `tcsetattr`.
+
+Teste: `scala/hermes/OmpRun.test.scala` (`just scala-test`; precisa de `setsid`). Ele roda
+o `omp-run` com um omp falso em `bash -lic` sem terminal: uma execução normal, `--stop`, um SIGTERM
+ao grupo de processos, um SIGTERM só ao omp, e um arquivo de tarefa que falta.
 
 ## As camadas: o que você pode editar
 
@@ -109,10 +137,9 @@ pkgs.callPackage ./omp/wrapper.nix {
 ```
 
 O wrapper carrega o `hermes/omp.yml` sozinho, então o seat tem as mesmas regras de bloqueio de uma
-execução do Hermes. O runner do OpenRig passa ao omp só a `ANTHROPIC_API_KEY`, e só para um modelo
-`anthropic/<id>`. O wrapper move um token da assinatura (`sk-ant-oat...`) dessa variável para a
-`ANTHROPIC_OAUTH_TOKEN`. O seat recebe a chave só depois de dois opt-ins: a unit nomeia a variável
-em `OPENRIG_RECOVERY_PROVIDER_AUTH_ENV_ALLOWLIST`, e o modelo do seat é `anthropic/<id>`. Os seats
+execução do Hermes. O runner do OpenRig passa ao omp só a `OPENCODE_API_KEY`, e só para um modelo
+`opencode-go/<id>`. O seat recebe a chave só depois de dois opt-ins: a unit nomeia a variável
+em `OPENRIG_RECOVERY_PROVIDER_AUTH_ENV_ALLOWLIST`, e o modelo do seat é `opencode-go/<id>`. Os seats
 rodam sem pedido de aprovação porque o rig define `permission_policy: builtin:yolo`; o
 `OPENRIG_YOLO=1` da unit não faz isso. As outras configurações da unit do openrig
 (`OPENRIG_NO_KERNEL=1`, o socket do tmux, o `lsof`) e o motivo de cada uma estão em
@@ -143,12 +170,12 @@ Hermes não conseguem afrouxá-lo. Uma lista no overlay substitui a lista de uma
 
 - **Código melhor, mais raciocínio.** Mude `defaultThinkingLevel` no `hermes/omp.yml`. Os valores
   aceitos são `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` e `auto`. Hoje é `high`. Para
-  uma execução só, use `--thinking`. O custo é mais da sua cota do Claude.
+  uma execução só, use `--thinking`. O custo é mais das janelas do seu plano do OpenCode Go.
 - **Um modelo mais forte ou mais barato para um trabalho.** Mude `modelRoles.<papel>` no
   `hermes/omp.yml`. Os papéis `default`, `slow` e `plan` levam o trabalho principal. O papel `task` é
   o papel dos subagentes que editam código. Os papéis `smol`, `tiny`, `commit`, `memory`, `advisor` e
-  `judge` são papéis laterais e baratos. Hoje os quatro primeiros usam o Sonnet e os outros usam o
-  Haiku. Use só modelos `anthropic/...`: a sua assinatura é o único provedor.
+  `judge` são papéis laterais e baratos. Hoje todo papel usa `opencode-go/deepseek-v4.1-flash`. Use só
+  modelos `opencode-go/...`: o seu plano do OpenCode Go é o único provedor.
 - **Resultado melhor em um repositório.** Escreva `.omp/RULES.md` (regras curtas e rígidas) e
   `.omp/AGENTS.md` (contexto) nesse repositório.
 - **Resultado melhor em uma tarefa.** Escreva um arquivo de tarefa melhor. Diga o critério de pronto

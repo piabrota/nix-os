@@ -16,4 +16,20 @@
 
   # The static site on www.piabrota.art (site.nix). DNS points both names at this box.
   piabrota.site.enable = true;
+
+  # Live metrics (metrics.nix, docs/METRICS.md): the collector, and the one location that lets
+  # piabrota2's address fetch its file. No port, no package of its own.
+  piabrota.metrics = {
+    name = "piabrota";
+    label = "piabrota (KVM 1)";
+    collector.enable = true;
+    # Up or down for each site of this host, and the commit count of piabrota/nix-os.
+    probe.enable = true;
+    # The visits of each site in the last 24 h, from a log of the pages browsers got (docs/METRICS.md, "Visits").
+    visits.enable = true;
+    publish = {
+      enable = true;
+      allowFrom = [ "187.41.117.18" ];
+    };
+  };
 }

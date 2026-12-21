@@ -54,10 +54,11 @@ Empacote o app no flake dele, crie o registro DNS, ponha os segredos na VPS e de
 
 ## O OpenRig e a interface do rig
 
-A interface web do OpenRig está em [rig.piabrota.art](https://rig.piabrota.art/). O login é o mesmo
-do painel do Hermes (basic auth). Cuidado: o terminal dela escreve nos seats, e os seats rodam sem
-pedir aprovação. Quem entra na interface roda comandos como o usuário `openrig`. Nunca abra a
-interface sem autenticação.
+A interface web do OpenRig está em [rig.piabrota.art](https://rig.piabrota.art/). Ela não tem login:
+o dono a abriu sem basic auth (2026-12-04). Cuidado: o terminal dela escreve nos seats, e os seats rodam sem
+pedir aprovação. Quem entra na interface roda comandos como o usuário `openrig`. A página está
+aberta na internet, protegida só por TLS, pela fronteira de navegador do daemon e pelo limite de
+requisições.
 
 Se o endereço não abrir, use o túnel SSH. Na sua máquina, rode:
 

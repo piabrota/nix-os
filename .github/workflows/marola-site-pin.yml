@@ -1,0 +1,167 @@
+name: marola-site pin
+
+# When marola-dev/marola-site's main moves: piabrota pins one marola-site moves the pin of
+# marola-site/default.nix (rev and the source hash), builds the package (the Haskell server, the Elm
+# page, the static pages), and one pull request labelled marola-site-pin carries it, opened as
+# piabrota-ops (OPS_BOT_APP_ID, OPS_BOT_KEY) so CI runs on it. A newer marola-site commit while that
+# pull request is open moves the same branch and edits the same pull request. A commit whose build
+# fails (a stale nix/registry.dat or npmDeps hash in marola-site) opens nothing and fails this run.
+# It looks every 20 minutes and runs by hand; a `repository_dispatch` of type `marola-site-main`
+# runs it at once, and marola-site sends one on every push to its main that changes the site. Only a
+# commit that changes what the site builds and serves moves the pin (the `ui` list in the look step);
+# a docs, workflow or check merge deploys an identical site, so it moves nothing. The pin PR enables auto-merge and merges once the site package built here is
+# green; the owner authorized this one standing auto-merge. The merge deploys marola.dev. Copied
+# from room-pin.yml.
+on:
+  schedule:
+    - cron: "17,37,57 * * * *"
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: A commit of marola-dev/marola-site (the whole sha); empty for the head of main
+        required: false
+  repository_dispatch:
+    types: [marola-site-main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marola-site-pin
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    # The 2026-12-02 build stalled and GitHub's default 360-minute limit cancelled it, so a
+    # marola-site merge at 11:44Z (the CEMADEN alerts of 02/12) reached no deploy until a hand-run
+    # pin at 19:47Z. Fail within the hour and let the next dispatch or scheduled run retry.
+    timeout-minutes: 60
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.OPS_BOT_APP_ID }}
+          private-key: ${{ secrets.OPS_BOT_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      # The cheap look first: most runs end here, with no Nix.
+      - name: Is marola-site's main past the pin?
+        id: look
+        env:
+          REV: ${{ inputs.rev || github.event.client_payload.rev }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          new=${REV:-$(git ls-remote https://github.com/marola-dev/marola-site.git refs/heads/main | cut -f1)}
+          pinned=$(gh api "repos/$GITHUB_REPOSITORY/contents/marola-site/default.nix" --jq .content |
+            base64 -d | sed -n 's/^ *rev = "\([0-9a-f]\{40\}\)";$/\1/p')
+          open=$(gh api "repos/$GITHUB_REPOSITORY/contents/marola-site/default.nix?ref=agents/marola-site-pin" \
+            --jq .content 2>/dev/null | base64 -d | sed -n 's/^ *rev = "\([0-9a-f]\{40\}\)";$/\1/p' || true)
+          echo "marola-site main: $new; pinned on main: $pinned; on agents/marola-site-pin: ${open:-none}"
+          # Only what the site builds and serves: nix/package.nix's source and the two scripts that
+          # assemble dist/. The same list is marola-site's dispatch-pin.yml paths.
+          ui='^(front|back|site|nix)/|^scripts/(site_build|front_build)\.sh$'
+          files=$(gh api "repos/marola-dev/marola-site/compare/$pinned...$new" --jq '.files[].filename' 2>/dev/null || true)
+          total=$(printf '%s\n' "$files" | grep -c . || true)
+          hits=$(printf '%s\n' "$files" | grep -cE "$ui" || true)
+          # A pinned commit that is not an ancestor, a compare that came back empty or truncated (300
+          # files) and a rev asked for by hand all move the pin: the list only skips what it can read.
+          if [ -z "${REV:-}" ] && [ -n "$pinned" ] && [ "$new" != "$pinned" ] && [ "$total" -gt 0 ] && [ "$total" -lt 300 ] && [ "$hits" -eq 0 ]; then
+            echo "Nothing to move: no site path changed between ${pinned:0:7} and ${new:0:7}."
+            echo "move=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A branch that main has moved past cannot merge: nix-os#353 carried the right pin on a base
+          # the previous pin had already changed, and GitHub refused it. Rebuild it on top of main.
+          behind=false
+          if [ -n "$open" ] && [ "$new" = "$open" ]; then
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...agents/marola-site-pin" --jq .status 2>/dev/null || true)
+            if [ "$status" = "diverged" ]; then behind=true; fi
+            echo "the pin branch is ${status:-unknown} against main"
+          fi
+          if [ "$behind" = "false" ] && { [ "$new" = "$pinned" ] || [ "$new" = "$open" ]; }; then
+            echo "Nothing to move."
+            echo "move=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "move=true" >>"$GITHUB_OUTPUT"
+            echo "rev=$new" >>"$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.look.outputs.move == 'true'
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - if: steps.look.outputs.move == 'true'
+        uses: cachix/install-nix-action@v32
+
+      - name: Move the pin and build marola-site
+        if: steps.look.outputs.move == 'true'
+        id: pin
+        env:
+          REV: ${{ steps.look.outputs.rev }}
+        run: |
+          set -o pipefail
+          nix run .#piabrota -- pins one marola-site "$REV" | tee pin.log
+          sed -n 's/^\(old\|new\)=/\1=/p' pin.log >>"$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request as piabrota-ops
+        if: steps.pin.outputs.new != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+          OLD: ${{ steps.pin.outputs.old }}
+          NEW: ${{ steps.pin.outputs.new }}
+        run: |
+          branch=agents/marola-site-pin
+          id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+          # Always a commit on top of main as it is now, never on the checkout's base: a run queued
+          # behind another pin would otherwise carry a stale base and the pull request would not merge
+          # (nix-os#353). The file the pin step wrote is kept, so nothing is built twice.
+          cp marola-site/default.nix /tmp/pinned.nix
+          git restore marola-site/default.nix
+          git fetch origin main
+          git switch -C "$branch" origin/main
+          cp /tmp/pinned.nix marola-site/default.nix
+          git add marola-site/default.nix
+          # marola-site's merged pull requests between the two pins (squash merges end in "(#N)").
+          gh api "repos/marola-dev/marola-site/compare/$OLD...$NEW" --jq '.commits[] | .commit.message | split("\n")[0]' \
+            | grep -E '\(#[0-9]+\)$|^Merge pull request #' | sed 's/^/- /; s/(#\([0-9]*\))$/(marola-dev\/marola-site#\1)/; s/^- Merge pull request #\([0-9]*\).*/- marola-dev\/marola-site#\1/' >prs.md || true
+          [ -s prs.md ] || echo "- (no pull request title found; see the compare link)" >prs.md
+          git commit -m "chore(marola-site): move the marola-site pin to ${NEW:0:7}" -m "$(cat prs.md)"
+          git push --force origin "$branch"
+          gh label create marola-site-pin --repo "$GITHUB_REPOSITORY" --color 0e8a16 \
+            --description "marola-dev/marola-site's main, pinned in marola-site/ by marola-site-pin.yml" 2>/dev/null || true
+          {
+            echo "## Summary"
+            echo
+            echo "marola.dev should run the head of marola-dev/marola-site's \`main\`, \`${NEW:0:7}\`. The pin was \`${OLD:0:7}\`."
+            echo
+            echo "## What changed"
+            echo
+            echo "\`marola-site/default.nix\`: \`rev\` and the source \`hash\`, written by \`piabrota pins one marola-site\`. marola-site between the two pins ([compare](https://github.com/marola-dev/marola-site/compare/$OLD...$NEW)):"
+            echo
+            cat prs.md
+            echo
+            echo "## Tested"
+            echo
+            echo "marola-site's own \`nix/package.nix\` built on the runner with this flake's nixpkgs, and the output has \`bin/marola-server\`. Not checked: the full system closure (no \`dix\`), and the site in a browser. A deploy that moves \`marola-image\` starts a board build, and one that moves \`site/basemap.version\` or the areas re-cuts the tiles. The merge deploys."
+          } >body.md
+          n=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // empty')
+          title="chore(marola-site): move the marola-site pin to ${NEW:0:7}"
+          if [ -n "$n" ]; then
+            gh pr edit "$n" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+          else
+            url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --label marola-site-pin \
+              --title "$title" --body-file body.md)"
+            n="$(gh pr view "$url" --repo "$GITHUB_REPOSITORY" --json number --jq .number)"
+          fi
+          if [ "$(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest == null')" = "true" ]; then
+            gh pr merge "$n" --repo "$GITHUB_REPOSITORY" --auto --squash
+          fi

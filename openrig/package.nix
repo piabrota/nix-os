@@ -1,4 +1,4 @@
-# OpenRig (github.com/mvschwarz/openrig, Apache-2.0), built from source at the pinned commit. The
+# OpenRig (github.com/mvschwarz/openrig, Apache-2.0), built from source at a pinned commit. The
 # source is an npm workspace (daemon, UI, TUI, CLI). This file repeats the steps of
 # scripts/build-package.sh, which needs git and the network: it builds the daemon, the UI, the TUI
 # and the CLI with tsc and vite, writes the build stamp, makes the context packs, and puts the
@@ -9,12 +9,11 @@
 # lock's optional package @esbuild/linux-x64; nothing is downloaded. better-sqlite3
 # 13 ships prebuilt .node files in its tarball: they are removed here and the addon is compiled
 # from the bundled SQLite source. Bump `version`, `commit` and both hashes together.
-# A job bumps `version`, `commit` and both hashes: scripts/openrig-bump.sh
 { lib, buildNpmPackage, fetchFromGitHub, makeWrapper, nodejs_24 }:
 let
-  version = "0.7.7";
-  # The commit that is built: a release tag, or a commit of upstream main (scripts/openrig-bump.sh).
-  commit = "f3d8bac42e1f874aa0f784e412909fab27dded1b";
+  version = "0.7.28";
+  # The upstream commit that `version` names: the tag v0.7.28.
+  commit = "e87d5a21ed72a8005a1c195b9b168a4a2b65166a";
 in
 (buildNpmPackage.override { nodejs = nodejs_24; }) {
   pname = "openrig";
@@ -24,9 +23,9 @@ in
     owner = "mvschwarz";
     repo = "openrig";
     rev = commit;
-    hash = "sha256-Hzog+WHFjkLOqE9/DaMsJRjhdjtUl/+yLSulp2PVrvw=";
+    hash = "sha256-GIEd9nEf+AjCxctLFoIK8HpjxXXocKxjP+VL62RInTk=";
   };
-  npmDepsHash = "sha256-fg0TrtDGQggrHo2RPMMQ97tmzIMlwxFWNwVA3OybL4g=";
+  npmDepsHash = "sha256-JuJ2heQ9Md8MQN4Y9W8WwDdHEY9r/ATUfreLfrQwk+A=";
 
   nativeBuildInputs = [ makeWrapper ];
 

@@ -4,15 +4,18 @@
 #
 # The daemon (openrig/package.nix) runs in the foreground on 127.0.0.1 only: no firewall port and no
 # ACME of its own. It serves the web UI of the package on that loopback port (`ui.enabled`).
-# `piabrota.openrig.web` adds an nginx vhost with TLS and basic auth in front of it; the option is off by
+# `piabrota.openrig.web` adds an nginx vhost with TLS in front of it; the option is off by
 # default. Its tmux server and every seat run inside this unit's cgroup, so
 # MemoryMax is one budget for all of them, and a restart of the unit ends them all. The seats run
 # `omp` from omp/wrapper.nix. With piabrota.openrig.waveForecaster.enable the seats of the port rig
 # run Claude Code (`claude`, unfree: unfree.nix) and Codex is not installed. The specs of the first
-# rig are in openrig/specs, installed at /etc/openrig/specs. Nothing starts a rig: a human or Hermes
-# runs `rig up`.
-{ config, lib, pkgs, ... }:
+# rig are in openrig/specs, installed at /etc/openrig/specs. Nothing starts a rig except the keeper
+# of the port rig (waveForecaster.alwaysOn): a human or Hermes runs `rig up` for the others. With
+# piabrota.openrig.marola.enable the seats of piabrota-dev also work on the two marola repositories,
+# with read tokens of marola-pr-bot (marola-bot.nix, docs/OPENRIG.md).
+{ config, lib, pkgs, utils, ... }:
 let
+  scripts = pkgs.callPackage ./scala { };
   inherit (lib) mkEnableOption mkIf mkOption types;
   cfg = config.piabrota.openrig;
   pkg = cfg.package;
@@ -21,6 +24,9 @@ let
   url = "http://127.0.0.1:${toString cfg.port}";
   backend = "127.0.0.1:${toString cfg.port}";
   origin = "https://${cfg.web.domain}";
+  # The empty icon of the UI's index.html, and what nginx puts in its place (favicon.nix).
+  upstreamIcon = ''<link rel="icon" href="data:," />'';
+  eyeLinks = config.piabrota.favicon.links;
   secretsDir = "/var/lib/openrig-secrets";
   tokenFile = "${secretsDir}/.env";
 
@@ -44,19 +50,20 @@ let
     appendSystemPrompt = ./hermes/omp-seat-append-system.md;
   };
 
-  # Runs as root (the `+` of ExecStartPre) at each start: copies the one line CLAUDE_CODE_OAUTH_TOKEN
-  # of Hermes's secrets file, and nothing else, under the name ANTHROPIC_API_KEY, to a file that
-  # only the openrig user reads. The unit takes it as its EnvironmentFile. The step prints nothing
-  # and never runs with `set -x`: grep, tail and sed write to the file, and grep's errors go to
-  # /dev/null. The file is empty when the line or the source is missing.
-  claudeToken = pkgs.writeShellScript "openrig-claude-token" ''
-    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gnugrep pkgs.gnused ]}
-    umask 077
-    grep '^CLAUDE_CODE_OAUTH_TOKEN=' /var/lib/hermes-secrets/hermes.env 2>/dev/null | tail -n 1 | sed 's/^CLAUDE_CODE_OAUTH_TOKEN=/ANTHROPIC_API_KEY=/' > ${tokenFile}.new
-    chown openrig:openrig ${tokenFile}.new
-    chmod 600 ${tokenFile}.new
-    mv ${tokenFile}.new ${tokenFile}
-  '';
+  # Runs as root (the `+` of ExecStartPre) at each start: copies the one line OPENCODE_GO_API_KEY
+  # and the one line CLAUDE_CODE_OAUTH_TOKEN of Hermes's secrets file, and nothing else, under the
+  # names OPENCODE_API_KEY and ANTHROPIC_API_KEY, to a file that only the openrig user reads
+  # (`piabrota openrig-seat-tokens`). The unit takes it as its EnvironmentFile. The step prints
+  # nothing. A line that is missing simply stays out of the file.
+  seatTokenStep = utils.escapeSystemdExecArgs [
+    (lib.getExe (scripts.command {
+      name = "openrig-seat-tokens";
+      runtimeInputs = [ pkgs.coreutils ];
+      exclusivePath = true;
+    }))
+    "/var/lib/hermes-secrets/hermes.env"
+    tokenFile
+  ];
 
   seatTools = [ pkgs.tmux pkgs.bash pkgs.git pkgs.procps pkgs.lsof pkg pkg.nodejs seatOmp ];
 
@@ -69,7 +76,9 @@ let
   th = cfg.thesis;
   thesisPkg = pkgs.callPackage ./thesis/default.nix { };
   # `claude` and its deny rules serve every rig that runs Claude Code seats.
-  claudeSeats = wf.enable || th.enable;
+  claudeSeats = wf.enable || th.enable || (marola.enable && marola.claude.enable);
+  # marola-front and marola-back on the rig piabrota-dev (docs/OPENRIG.md, "marola-front and marola-back").
+  inherit (cfg) marola;
   # One read-only token per repository of cfg.githubRead, written by hermes-github.nix.
   seatTokens = "/run/openrig-github";
   # Where a seat leaves a git bundle for Hermes. Not under /var/lib/openrig: Hermes may not read
@@ -77,39 +86,41 @@ let
   outbox = "/var/lib/rig-outbox";
   wfFolders = [ "openrig/work/wave-forecaster-dev" ]
     ++ map (seat: "openrig/work/wave-forecaster-dev/${seat}") [ "porter" "auditor" "integrator" ];
+  # The rig piabrota-dev-claude (setup B of the comparison, docs/OPENRIG.md): one folder per seat.
+  marolaClaudeFolders = [ "openrig/work/piabrota-dev-claude" ]
+    ++ map (seat: "openrig/work/piabrota-dev-claude/${seat}") [ "builder" "front-builder" "reviewer" ];
   thFolders = [ "openrig/work/wave-forecaster-thesis" "openrig/work/wave-forecaster-thesis/projects" "openrig/work/wave-forecaster-thesis/out" ]
     ++ map (seat: "openrig/work/wave-forecaster-thesis/${seat}") [ "editor" "writer-a" "writer-b" "writer-c" "librarian" "reviewer" ];
+
+  # The rig reels-fabric (openrig/specs/rigs/reels-fabric, reels/): a film crew of five seats that make
+  # 15 s and 30 s reels from code only, with the toolkit `reel`. docs/REELS.md. A folder per seat, the
+  # shared projects, the renders, and an outbox under the same parent as the wave rig's.
+  rf = cfg.reels;
+  reelsFolders = [ "openrig/work/reels-fabric" ]
+    ++ map (d: "openrig/work/reels-fabric/${d}") [ "creative-director" "producer-editor" "artist-3d" "music-director" "qa" "projects" "out" ];
 
   # git credential helper of the seats: the read-only token of the repository, from the path git
   # hands over (credential.useHttpPath). Nothing for another repository: git then goes on with no
   # password, which is enough for a public one. A clone names it by its profile path, not its store
-  # path: nix.gc deletes an old store path 14 days after a deploy that changes the helper.
-  seatCredential = pkgs.writeShellScriptBin "openrig-git-credential" ''
-    [ "''${1:-}" = get ] || exit 0
-    path=
-    while IFS='=' read -r key value; do
-      [ -z "$key" ] && break
-      [ "$key" = path ] && path=$value
-    done
-    path=''${path%.git}
-    file=${seatTokens}/''${path%%/*}--''${path#*/}
-    [ -n "$path" ] && [ -r "$file" ] || exit 0
-    echo username=x-access-token
-    echo "password=$(cat "$file")"
-  '';
+  # path: nix.gc deletes an old store path 14 days after a deploy that changes the helper. The token
+  # files are written by hermes-github.nix and marola-bot.nix in /run/openrig-github
+  # (`piabrota openrig-git-credential`).
+  seatCredential = scripts.command { name = "openrig-git-credential"; };
 
   # A seat's clone of chaceon: the credential helper stays in the clone's own config, so a later
   # fetch works, also after a deploy. WW3/ is public (metocean/WW3) and pinned by the superproject.
-  chaceonClone = pkgs.writeShellApplication {
+  chaceonClone = scripts.command {
     name = "chaceon-clone";
     runtimeInputs = [ pkgs.git ];
-    text = ''
-      dir=''${1:-chaceon}
-      git clone --filter=blob:none \
-        --config credential.helper=/etc/profiles/per-user/openrig/bin/openrig-git-credential --config credential.useHttpPath=true \
-        https://github.com/h0ffmann/chaceon.git "$dir"
-      git -C "$dir" submodule update --init --depth 1 WW3 || git -C "$dir" submodule update --init WW3
-    '';
+  };
+
+  # A seat's clone of a marola repository (marola.repos): the pattern of chaceonClone. The token
+  # comes from seatCredential, which reads the file of marola-bot.nix; with no file git goes on
+  # with no password, which is enough for a public repository. Any other name is refused.
+  marolaClone = scripts.command {
+    name = "marola-clone";
+    runtimeInputs = [ pkgs.git ];
+    env.MAROLA_REPOS = toString marola.repos;
   };
 
   # The `claude` of a Claude seat (the port rig, docs/RUNTIMES.md). The unit gives every seat
@@ -120,16 +131,13 @@ let
   # does what omp's does: the sk-ant-oat token moves from ANTHROPIC_API_KEY to CLAUDE_CODE_OAUTH_TOKEN,
   # and what outranks it goes, for Claude's process only. Anything else in that variable (an API key)
   # is dropped and never passed on, so Claude cannot bill an API key by accident. choom: as omp's.
-  seatClaude = pkgs.writeShellApplication {
+  seatClaude = scripts.command {
     name = "claude";
-    text = ''
-      unset ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
-      case "''${ANTHROPIC_API_KEY:-}" in
-        sk-ant-oat*) export CLAUDE_CODE_OAUTH_TOKEN="''${CLAUDE_CODE_OAUTH_TOKEN:-$ANTHROPIC_API_KEY}" ;;
-      esac
-      unset ANTHROPIC_API_KEY
-      exec ${pkgs.util-linux}/bin/choom -n 500 -- ${lib.getExe pkgs.claude-code} "$@"
-    '';
+    subcommand = "seat-claude";
+    env = {
+      SEAT_CLAUDE_BIN = lib.getExe pkgs.claude-code;
+      SEAT_CHOOM = "${pkgs.util-linux}/bin/choom";
+    };
   };
 
   # The deny rules of a Claude seat, from the rules of an omp seat. Every `match` of `bash.patterns` in
@@ -225,14 +233,29 @@ let
   # What a chaceon seat runs: `just check` (rustup's toolchain, gcc as the linker of build
   # scripts) and `just lint-sh`. Claude Code is in claudeTools. No Docker, no Vulkan, no CUDA:
   # those gates stay with the owner.
-  wfTools = [ pkgs.rustup pkgs.gcc pkgs.just pkgs.shellcheck seatCredential chaceonClone ];
+  # Shared by the chaceon rigs and the marola repositories; marolaClone is the marola one.
+  rustTools = [ pkgs.rustup pkgs.gcc pkgs.just pkgs.shellcheck seatCredential ];
+  wfTools = rustTools ++ [ chaceonClone ];
+  marolaTools = rustTools ++ [ marolaClone ];
   claudeTools = [ seatClaude ];
   thTools = [ thesisPkg ];
+  # What a reels seat runs: the toolkit (it carries its own ffmpeg-headless, resvg and two fonts) and
+  # the same ffmpeg and jq for what a seat scripts itself. Blender, headless, for the artist-3d seat:
+  # the owner's exception to no GUI (2026-11-08), behind its own option and only that package.
+  reelsTools = [ (pkgs.callPackage ./reels { }) pkgs.ffmpeg-headless pkgs.jq ] ++ lib.optionals rf.blender.enable [ pkgs.blender ];
+
+  # The keeper of the port rig, run by the unit openrig-wf-keeper (`piabrota openrig-wf-keeper`,
+  # scala/scripts/WfKeeper.scala). Every `rig` call goes to the daemon at OPENRIG_URL (rigCli sets
+  # it). It never starts a daemon, sends no task and answers no prompt.
+  wfKeeper = scripts.command {
+    name = "openrig-wf-keeper";
+    runtimeInputs = [ rigCli ];
+  };
 in
 {
   # The one unfree package, by name: the `claude` of the port rig's seats (docs/RUNTIMES.md). Here and
   # not in the host, so that a host which turns waveForecaster on can evaluate it.
-  imports = [ ./unfree.nix ];
+  imports = [ ./unfree.nix ./marola-bot.nix ];
 
   options.piabrota.openrig = {
     enable = mkEnableOption "OpenRig, run by Hermes (docs/OPENRIG.md)";
@@ -251,8 +274,16 @@ in
       type = types.str;
       default = "2G";
       description = ''
-        systemd MemoryMax of the unit: the budget of the daemon, tmux and every seat. MemoryHigh is
-        1536M, below it. Two seats fit (docs/OPENRIG.md, "Limits").
+        systemd MemoryMax of the unit: the budget of the daemon, tmux and every seat. Keep
+        `memoryHigh` below it. Two seats fit in 2G (docs/OPENRIG.md, "Limits").
+      '';
+    };
+    memoryHigh = mkOption {
+      type = types.str;
+      default = "1536M";
+      description = ''
+        systemd MemoryHigh of the unit: above it the kernel slows the unit, so it is the working
+        limit. Keep it below `memoryMax`.
       '';
     };
     githubRead = mkOption {
@@ -266,38 +297,75 @@ in
         repository.
       '';
     };
-    waveForecaster.enable = mkEnableOption ''
-      the rigs of wave-forecaster-dev: Rust tools in the seats' profile, a folder per seat, the
-      outbox for Hermes and a read-only token for h0ffmann/chaceon (docs/OPENRIG.md)'';
+    waveForecaster = {
+      enable = mkEnableOption ''
+        the rigs of wave-forecaster-dev: Rust tools in the seats' profile, a folder per seat, the
+        outbox for Hermes and a read-only token for h0ffmann/chaceon (docs/OPENRIG.md)'';
+      alwaysOn.enable = mkEnableOption ''
+        the keeper of the port rig: the unit and timer openrig-wf-keeper restore the rig
+        wave-forecaster-dev when it is stopped (docs/OPENRIG.md, "wave-forecaster-dev")'';
+    };
+    marola = {
+      enable = mkEnableOption ''
+        marola-front and marola-back on the rig piabrota-dev: the seats' Rust tools and `marola-clone`,
+        the outbox for Hermes and read-only tokens of marola-pr-bot (marola-bot.nix). Hermes pushes
+        and opens the pull requests of these two repositories as marola-pr-bot (docs/OPENRIG.md)'';
+      repos = mkOption {
+        type = types.listOf types.str;
+        default = [ "marola-dev/marola-front" "marola-dev/marola-back" ];
+        description = ''
+          The marola repositories (`marola-dev/<name>`) that the seats may read and that Hermes may
+          push to as marola-pr-bot. marola-bot.nix mints their tokens, so they do not go in `githubRead`.
+        '';
+      };
+      claude.enable = mkEnableOption ''
+        the Claude Code setup B of marola-front and marola-back, the rig piabrota-dev-claude: adds
+        `claude`, `managed-settings.json` and the two seat folders. It costs about 280 MiB of closure
+        (docs/RUNTIMES.md). Needs marola.enable'';
+    };
     thesis.enable = mkEnableOption ''
       the rig wave-forecaster-thesis: the `thesis` toolkit with pandoc and a small TeX set in the seats'
       profile, a folder per seat, the outbox for Hermes and Claude Code seats (docs/THESIS.md)'';
+    reels.enable = mkEnableOption ''
+      the rig reels-fabric: the toolkit `reel` (ffmpeg, jq, two font files) in the seats' profile, a
+      folder per seat, the projects and renders, and the outbox for Hermes (docs/REELS.md)'';
+    reels.blender.enable = mkEnableOption ''
+      Blender (pkgs.blender, GPL-2.0-or-later) in the reels seats' profile, for the `reel blender` command
+      and the artist-3d seat: 3D shots rendered headless with Cycles on the CPU. About 3 GiB more
+      closure; a render peaks near 0.5 GiB of memory (docs/REELS.md). Needs reels.enable'';
     web = {
-      enable = mkEnableOption "the web UI of OpenRig behind nginx, TLS and basic auth (docs/OPENRIG.md, \"The web UI\")";
+      enable = mkEnableOption "the web UI of OpenRig behind nginx and TLS (docs/OPENRIG.md, \"The web UI\")";
       domain = mkOption {
         type = types.str;
         example = "rig.piabrota.art";
         description = "The name nginx serves the UI on. Its DNS A record must point at the box before this is on, or the ACME order fails on the deploy.";
       };
-      htpasswdFile = mkOption {
-        # A string, not a path: a path literal copies the file into the world-readable store.
-        type = types.str;
-        default = config.piabrota.hermesWeb.htpasswdFile;
-        defaultText = lib.literalExpression "config.piabrota.hermesWeb.htpasswdFile";
-        description = ''
-          The basic-auth users, one `name:bcrypt-hash` line each (`htpasswd -B`). The default is the
-          dashboard's file, so the same login opens both. Set a file of its own to give the UI its
-          own users: mode 0640, owner root, group nginx, in a directory that exists.
-        '';
-      };
     };
   };
 
   config = mkIf cfg.enable {
-    assertions = [{
-      assertion = config.services.hermes-agent.enable;
-      message = "piabrota.openrig needs services.hermes-agent (hermes.nix) on the same host: Hermes operates it, and the seats use Hermes's Claude subscription token.";
-    }];
+    assertions = [
+      {
+        assertion = config.services.hermes-agent.enable;
+        message = "piabrota.openrig needs services.hermes-agent (hermes.nix) on the same host: Hermes operates it, and the seats use Hermes's Claude subscription token.";
+      }
+      {
+        assertion = rf.blender.enable -> rf.enable;
+        message = "piabrota.openrig.reels.blender.enable needs piabrota.openrig.reels.enable: Blender is for the artist-3d seat of the reels-fabric rig.";
+      }
+      {
+        assertion = !marola.enable || (marola.repos != [ ] && lib.all (lib.hasPrefix "marola-dev/") marola.repos);
+        message = "piabrota.openrig.marola.repos needs at least one entry, and every entry must start with marola-dev/: marola-pr-bot has one installation, and one installation belongs to one owner.";
+      }
+      {
+        assertion = !marola.claude.enable || marola.enable;
+        message = "piabrota.openrig.marola.claude.enable needs piabrota.openrig.marola.enable: the rig piabrota-dev-claude uses the same agents, tokens and outbox.";
+      }
+      {
+        assertion = !wf.alwaysOn.enable || wf.enable;
+        message = "piabrota.openrig.waveForecaster.alwaysOn needs piabrota.openrig.waveForecaster.enable: the keeper restores the port rig, which that option defines.";
+      }
+    ];
 
     users.users.openrig = {
       isSystemUser = true;
@@ -306,16 +374,17 @@ in
       # OpenRig starts a pane shell with a clean environment, so the unit's `path` does not reach
       # it. NixOS builds the pane's PATH from the per-user profile of $USER (the RigSpec `env:` sets
       # USER, see openrig/specs/rigs/piabrota-dev/rig.yaml).
-      packages = seatTools ++ lib.optionals wf.enable wfTools ++ lib.optionals claudeSeats claudeTools ++ lib.optionals th.enable thTools;
+      packages = lib.unique (seatTools ++ lib.optionals wf.enable wfTools ++ lib.optionals marola.enable marolaTools ++ lib.optionals claudeSeats claudeTools ++ lib.optionals th.enable thTools ++ lib.optionals rf.enable reelsTools);
     };
     users.groups.openrig = { };
 
     # Only the openrig user reads this directory. The token file in it is made by the unit.
     systemd.tmpfiles.rules = [ "d ${secretsDir} 0700 openrig openrig -" ]
-      ++ lib.optionals (cfg.githubRead != [ ]) [ "d ${seatTokens} 0750 root openrig -" ]
+      ++ lib.optionals (cfg.githubRead != [ ] || marola.enable) [ "d ${seatTokens} 0750 root openrig -" ]
       # The outbox: the seats write, Hermes (group hermes) reads. The default ACL gives the group
-      # read access to new files in spite of the unit's UMask. Bundles older than 14 days go.
-      ++ lib.optionals claudeSeats [ "d ${outbox} 0750 openrig hermes -" ]
+      # read access to new files in spite of the unit's UMask. Files older than 14 days go. The
+      # parent is shared by the rigs that use it.
+      ++ lib.optionals (claudeSeats || marola.enable || rf.enable) [ "d ${outbox} 0750 openrig hermes -" ]
       ++ lib.optionals wf.enable [
       "d ${outbox}/wave-forecaster-dev 0750 openrig hermes 14d"
       "a+ ${outbox}/wave-forecaster-dev - - - - default:group::r-X"
@@ -323,6 +392,17 @@ in
       ++ lib.optionals th.enable [
       "d ${outbox}/wave-forecaster-thesis 0750 openrig hermes 14d"
       "a+ ${outbox}/wave-forecaster-thesis - - - - default:group::r-X"
+    ]
+      # The reels outbox is setgid (2750): a file made in it takes the group hermes, and `reel publish`
+      # gives that group its read bit. On this box's ext4 a default ACL did not lift the unit's UMask
+      # 077 in a test, so the ACL line below is no more than the wave rig's, kept alongside.
+      ++ lib.optionals rf.enable [
+      "d ${outbox}/reels-fabric 2750 openrig hermes 14d"
+      "a+ ${outbox}/reels-fabric - - - - default:group::r-X"
+    ]
+      ++ lib.optionals marola.enable [
+      "d ${outbox}/marola 0750 openrig hermes 14d"
+      "a+ ${outbox}/marola - - - - default:group::r-X"
     ];
 
     piabrota.openrig.githubRead = lib.optionals wf.enable [ "h0ffmann/chaceon" ];
@@ -333,22 +413,22 @@ in
     # The specs of openrig/specs, read-only: rig up /etc/openrig/specs/rigs/piabrota-dev/rig.yaml
     environment.etc."openrig/specs".source = ./openrig/specs;
 
-    # The rules of a Claude seat (the port rig and the thesis rig: waveForecaster or thesis on): Claude Code reads this file
+    # The rules of a Claude seat (the port rig, the thesis rig and piabrota-dev-claude: waveForecaster, thesis or marola.claude on): Claude Code reads this file
     # first, and no setting of a cloned repository can override it.
     environment.etc."claude-code/managed-settings.json" = mkIf claudeSeats {
       text = builtins.toJSON claudeManagedSettings;
     };
 
-    # The web vhost. Same gate as hermes-web.nix: TLS from Let's Encrypt and HTTP basic auth against
-    # a bcrypt file on the box, outside the store. The UI can type into the seats, which run without
-    # approval prompts, so without the file every request gets a 500 and the UI stays closed. The
-    # file is the dashboard's by default (hermes-web.nix makes its directory).
+    # The web vhost. TLS from Let's Encrypt, like hermes-web.nix, but no basic auth: the owner
+    # opened rig.piabrota.art without a login (2026-12-04). The UI can type into the seats, which
+    # run without approval prompts, so whoever reaches the page can run commands as the user
+    # `openrig`. The daemon stays on loopback: only this vhost is public.
 
     services.nginx = mkIf cfg.web.enable {
       enable = true;
       recommendedTlsSettings = true;
       serverTokens = false;
-      # Slows a password guesser; the UI's polling stays within the burst.
+      # Slows scanners and floods; the UI's polling stays within the burst.
       appendHttpConfig = ''
         limit_req_zone $binary_remote_addr zone=openrig_web:1m rate=20r/s;
         map $http_origin $openrig_web_foreign_origin {
@@ -360,7 +440,6 @@ in
       virtualHosts.${cfg.web.domain} = {
         forceSSL = true;
         enableACME = true;
-        basicAuthFile = cfg.web.htpasswdFile;
         extraConfig = ''
           limit_req zone=openrig_web burst=100 nodelay;
           limit_req_status 429;
@@ -370,27 +449,40 @@ in
           add_header Strict-Transport-Security "max-age=31536000" always;
           if ($openrig_web_foreign_origin) { return 403; }
         '';
-        locations."/" = {
-          proxyPass = "http://${backend}";
-          proxyWebsockets = true;
-          # nginx may turn these on for every location (loco.nix); set only what the daemon needs.
-          recommendedProxySettings = false;
-          # The daemon accepts the public name through OPENRIG_ALLOWED_HOSTS and the page's Origin
-          # through OPENRIG_ALLOWED_ORIGINS (both set below), so Host and Origin pass unchanged. The
-          # basic-auth header stays in nginx: the daemon reads `Authorization` as a bearer token.
-          extraConfig = ''
-            proxy_set_header Host $host;
-            proxy_set_header Authorization "";
-            proxy_set_header X-Forwarded-For "";
-            # The terminal WebSocket and the event streams stay open for hours.
-            proxy_buffering off;
-            proxy_read_timeout 1h;
-            proxy_send_timeout 1h;
-            add_header X-Frame-Options DENY always;
-            add_header Referrer-Policy no-referrer always;
-            add_header X-Content-Type-Options nosniff always;
-            add_header Strict-Transport-Security "max-age=31536000" always;
-          '';
+        # favicon.nix answers the three icon files. The UI's index.html says `<link rel="icon"
+        # href="data:,">`, an empty icon, so the browser never asks for a file: sub_filter below
+        # swaps that link for the eye (checks.openrig-icon fails if a bump changes the literal).
+        locations = config.piabrota.favicon.locations // {
+          "/" = {
+            proxyPass = "http://${backend}";
+            proxyWebsockets = true;
+            # nginx may turn these on for every location (loco.nix); set only what the daemon needs.
+            recommendedProxySettings = false;
+            # The daemon accepts the public name through OPENRIG_ALLOWED_HOSTS and the page's Origin
+            # through OPENRIG_ALLOWED_ORIGINS (both set below), so Host and Origin pass unchanged. The
+            # nginx passes `Authorization` through: the daemon reads it as a bearer token.
+            extraConfig = ''
+              proxy_set_header Host $host;
+              proxy_set_header Authorization "";
+              proxy_set_header X-Forwarded-For "";
+              # sub_filter needs the body uncompressed. It rewrites text/html only, once, and drops
+              # the ETag and Last-Modified of what it rewrites. A browser that cached the page
+              # before this change would get a 304 and keep the empty icon: no validators go
+              # upstream, so every load of a file is a full one (the UI is small).
+              proxy_set_header Accept-Encoding "";
+              proxy_set_header If-None-Match "";
+              proxy_set_header If-Modified-Since "";
+              sub_filter '${upstreamIcon}' '${eyeLinks}';
+              # The terminal WebSocket and the event streams stay open for hours.
+              proxy_buffering off;
+              proxy_read_timeout 1h;
+              proxy_send_timeout 1h;
+              add_header X-Frame-Options DENY always;
+              add_header Referrer-Policy no-referrer always;
+              add_header X-Content-Type-Options nosniff always;
+              add_header Strict-Transport-Security "max-age=31536000" always;
+            '';
+          };
         };
       };
     };
@@ -425,12 +517,14 @@ in
         # the guard of the Claude seats. No kernel rig: OpenRig's own agent seats are not wanted here.
         OPENRIG_YOLO = "1";
         OPENRIG_NO_KERNEL = "1";
-        # The daemon setting recovery.provider_auth_env_allowlist. It names the variable only, never a
-        # value. The value stays in the unit's root-only EnvironmentFile. A seat whose model is
-        # `anthropic/<id>` then gets the key (the double opt-in of OpenRig). Other variables stay out.
-        # A Claude seat gets it too, as every seat does: its `claude` (seatClaude) moves it to
+        # The daemon setting recovery.provider_auth_env_allowlist. It names the variables only,
+        # never a value (comma-separated, startup.ts at v0.7.7). The values stay in the unit's
+        # root-only EnvironmentFile. A seat whose model is `opencode-go/<id>` then gets
+        # OPENCODE_API_KEY, and a seat whose model is `anthropic/<id>` gets ANTHROPIC_API_KEY: the
+        # double opt-in of OpenRig, one key per seat. Other variables stay out. A Claude Code seat
+        # gets ANTHROPIC_API_KEY too, as every seat does: its `claude` (seatClaude) moves it to
         # CLAUDE_CODE_OAUTH_TOKEN and drops it from Claude's own environment.
-        OPENRIG_RECOVERY_PROVIDER_AUTH_ENV_ALLOWLIST = "ANTHROPIC_API_KEY";
+        OPENRIG_RECOVERY_PROVIDER_AUTH_ENV_ALLOWLIST = "OPENCODE_API_KEY,ANTHROPIC_API_KEY";
         # tmux's socket goes here (a private 0700 directory of the unit), not in /tmp.
         TMUX_TMPDIR = "/run/openrig";
         # The system user has no login shell; tmux and the seats need a real one.
@@ -453,22 +547,22 @@ in
       # the seats work on clones. The NixOS default adds coreutils, findutils, grep, sed and systemd.
       # The tools of the chaceon rigs are in this path too, so that a Claude seat that OpenRig starts
       # with a clean environment (a permission mode set by `rig seat set-permissions`) finds `claude`.
-      path = seatTools ++ lib.optionals wf.enable wfTools ++ lib.optionals claudeSeats claudeTools ++ lib.optionals th.enable thTools;
+      path = lib.unique (seatTools ++ lib.optionals wf.enable wfTools ++ lib.optionals marola.enable marolaTools ++ lib.optionals claudeSeats claudeTools ++ lib.optionals th.enable thTools ++ lib.optionals rf.enable reelsTools);
       serviceConfig = {
         ExecStart = "${lib.getExe pkg.nodejs} ${pkg}/${pkg.daemon}/dist/index.js";
         # `-` lets the daemon start if this step fails: the token is only for the seats. systemd
         # reads the EnvironmentFile after this step. The daemon holds the key in its environment;
         # the runner passes it on to each seat.
-        ExecStartPre = [ "-+${claudeToken}" ];
+        ExecStartPre = [ "-+${seatTokenStep}" ];
         EnvironmentFile = "-${tokenFile}";
         User = "openrig";
         Group = "openrig";
-        StateDirectory = [ "openrig" "openrig/work" ] ++ lib.optionals wf.enable wfFolders ++ lib.optionals th.enable thFolders;
+        StateDirectory = [ "openrig" "openrig/work" ] ++ lib.optionals wf.enable wfFolders ++ lib.optionals (marola.enable && marola.claude.enable) marolaClaudeFolders ++ lib.optionals th.enable thFolders ++ lib.optionals rf.enable reelsFolders;
         StateDirectoryMode = "0700";
         RuntimeDirectory = "openrig";
         RuntimeDirectoryMode = "0700";
         WorkingDirectory = work;
-        ReadWritePaths = lib.optionals wf.enable [ outbox ] ++ lib.optionals th.enable [ "${outbox}/wave-forecaster-thesis" ];
+        ReadWritePaths = lib.optionals wf.enable [ outbox ] ++ lib.optionals th.enable [ "${outbox}/wave-forecaster-thesis" ] ++ lib.optionals rf.enable [ "${outbox}/reels-fabric" ] ++ lib.optionals marola.enable [ "${outbox}/marola" ];
         UMask = "0077";
         Restart = "on-failure";
         RestartSec = "10s";
@@ -478,7 +572,7 @@ in
         # An OOM kill takes one seat (choom aims at it), not the daemon and the other seats.
         OOMPolicy = "continue";
         MemoryMax = cfg.memoryMax;
-        MemoryHigh = "1536M";
+        MemoryHigh = cfg.memoryHigh;
         CPUWeight = 50;
         TasksMax = 2048;
         NoNewPrivileges = true;
@@ -506,6 +600,59 @@ in
         SystemCallArchitectures = "native";
         SystemCallFilter = [ "@system-service" "~@privileged" ];
         SystemCallErrorNumber = "EPERM";
+      };
+    };
+
+    # The keeper of the port rig (docs/OPENRIG.md, "wave-forecaster-dev"): every 2 minutes it brings
+    # the rig back when it is stopped. A oneshot with its own sandbox, no secret, loopback only. It
+    # does not start openrig.service: with the daemon down it does nothing (a stray daemon would
+    # live outside the unit's budget).
+    systemd.services.openrig-wf-keeper = mkIf wf.alwaysOn.enable {
+      description = "Keep the OpenRig rig wave-forecaster-dev up";
+      after = [ "openrig.service" ];
+      restartIfChanged = false;
+      environment.HOME = "/var/lib/openrig-wf-keeper";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.getExe wfKeeper;
+        DynamicUser = true;
+        StateDirectory = "openrig-wf-keeper";
+        UMask = "0077";
+        TimeoutStartSec = 300;
+        MemoryMax = "256M";
+        CPUQuota = "25%";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        ProtectProc = "invisible";
+        CapabilityBoundingSet = "";
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        # Only the daemon on the loopback. AF_NETLINK: the rig CLI runs on Node (see the unit openrig).
+        IPAddressAllow = "localhost";
+        IPAddressDeny = "any";
+        RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
+        SystemCallArchitectures = "native";
+        SystemCallFilter = [ "@system-service" "~@privileged" ];
+        SystemCallErrorNumber = "EPERM";
+      };
+    };
+
+    systemd.timers.openrig-wf-keeper = mkIf wf.alwaysOn.enable {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "2min";
       };
     };
   };

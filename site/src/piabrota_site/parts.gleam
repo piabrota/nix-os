@@ -4,12 +4,15 @@
 
 import gleam/int
 import gleam/list
+import gleam/option.{None, Some}
+import gleam/string
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/svg
 import piabrota_site/data.{type Project, type State, Coming, Live, NoSite}
 import piabrota_site/i18n
+import piabrota_site/marks
 
 /// The three designs, each at its own path: A at the root, B and C below it.
 pub const designs = [
@@ -77,9 +80,31 @@ pub fn top(
       ]),
       languages(lang),
       switcher(current),
+      theme(lang),
     ]),
     notice(lang),
     html.div([attribute.class("wrap hero")], hero),
+  ])
+}
+
+/// The theme switch: a checkbox that style.css reads with :has(), so it needs no script. The
+/// glyph says where it goes: ☾ to dark, ☀ to light.
+fn theme(lang: String) -> Element(msg) {
+  let label = i18n.t(lang, "aria.theme")
+  html.span([attribute.class("theme")], [
+    html.input([
+      attribute.type_("checkbox"),
+      attribute.id("theme"),
+      attribute.aria_label(label),
+    ]),
+    html.label([attribute.for("theme"), attribute.title(label)], [
+      html.span([attribute.class("to-dark"), attribute.aria_hidden(True)], [
+        html.text("☾"),
+      ]),
+      html.span([attribute.class("to-light"), attribute.aria_hidden(True)], [
+        html.text("☀"),
+      ]),
+    ]),
   ])
 }
 
@@ -212,6 +237,45 @@ pub fn address(p: Project) -> Element(msg) {
   }
 }
 
+/// What the commit counts mean, as the tooltip says it, with the day they were read.
+pub fn commits_tip(lang: String) -> String {
+  string.replace(i18n.t(lang, "commits.tip"), "{date}", data.commits_as_of)
+}
+
+/// "104 human · 63 agent", or nothing for a project with no counts (never a zero).
+pub fn commits_counts(p: Project, lang: String) -> Result(String, Nil) {
+  case p.commits {
+    None -> Error(Nil)
+    Some(c) ->
+      Ok(
+        int.to_string(c.human)
+        <> " "
+        <> i18n.t(lang, "commits.human")
+        <> " · "
+        <> int.to_string(c.agent)
+        <> " "
+        <> i18n.t(lang, "commits.agent"),
+      )
+  }
+}
+
+/// A small line with the commit counts of a project, its label and a tooltip; nothing without counts.
+pub fn commits(p: Project, lang: String) -> Element(msg) {
+  case commits_counts(p, lang) {
+    Error(Nil) -> element.none()
+    Ok(counts) ->
+      html.span(
+        [attribute.class("commits"), attribute.title(commits_tip(lang))],
+        [
+          html.span([attribute.class("commits-label")], [
+            html.text(i18n.t(lang, "commits.label")),
+          ]),
+          html.text(" " <> counts),
+        ],
+      )
+  }
+}
+
 /// A section's head: its title, numbered by CSS (§ 01, § 02…), and a note on the right.
 pub fn section_head(title: String, note: String) -> Element(msg) {
   html.div([attribute.class("section-head")], [
@@ -243,15 +307,17 @@ pub fn foot(current: String, lang: String) -> Element(msg) {
   ])
 }
 
-/// A project's mark: its repository's logo, or the text mark of a repository that has none yet.
+/// A project's mark: its repository's logo, the mark drawn here (marks.gleam), or the text mark
+/// of a repository that has none yet.
 pub fn logo(p: Project) -> Element(msg) {
-  case p.logo {
-    "" ->
+  case p.logo, marks.for(p.name, 44) {
+    "", Ok(mark) -> mark
+    "", Error(Nil) ->
       html.span(
         [attribute.class("project-logo glyph"), attribute.aria_hidden(True)],
         [html.text(p.glyph)],
       )
-    src ->
+    src, _ ->
       html.img([
         attribute.src(src),
         attribute.alt(p.name <> " logo"),
