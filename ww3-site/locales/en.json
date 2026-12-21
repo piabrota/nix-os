@@ -1,4 +1,11 @@
 {
+  "python.title": "Python library",
+  "python.intro": "Import ww3_gpu to run WAVEWATCH III cases from Python. The binding uses the existing runner and executes prebuilt model programs. The Python call requires no C++ compilation.",
+  "python.install": "Build the binding from the repository’s python directory with maturin build --release --locked, then install the resulting wheel in your Python environment. From a compatible runtime, run a named or custom case. Use run_cli() for the full runner options.",
+  "python.runtime": "Provide a separate WW3-GPU runtime that matches the host Linux architecture, NVIDIA driver and GPU target. Ada is the default build target. Select an Ada, Hopper or other compatible bundle by its runtime directory.",
+  "python.status": "The Linux x86-64 wheel passed CI for version 0.0.1. Public PyPI files were unavailable when checked on 15 December 2026. Colab and the alternate CUDA bundles still need validation on the target GPU.",
+  "python.guide": "Full Python guide, runtime requirements and build commands",
+  "python.pypi": "Check PyPI for available releases",
   "decisions.title": "the decisions",
   "decisions.about": "each one a choice the lab made, the context that forced it and what follows. an accepted record is never edited; a new one supersedes it.",
   "designs.title": "the designs",

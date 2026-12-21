@@ -1,4 +1,11 @@
 {
+  "python.title": "Python ライブラリ",
+  "python.intro": "ww3_gpu をインポートすると、Python から WAVEWATCH III のケースを実行できます。既存のランナーがビルド済みのモデルプログラムを呼び出すため、Python からの実行時に C++ のコンパイルは不要です。",
+  "python.install": "リポジトリの python ディレクトリで maturin build --release --locked を実行し、生成された wheel を Python 環境にインストールします。互換性のある実行環境で、既定または独自のケースを実行できます。ランナーの全オプションには run_cli() を使用します。",
+  "python.runtime": "ホストの Linux アーキテクチャ、NVIDIA ドライバー、GPU ターゲットに対応する WW3-GPU 実行環境を別途用意します。既定のビルドターゲットは Ada です。実行ディレクトリを指定して Ada、Hopper、または互換性のある別のバンドルを選びます。",
+  "python.status": "バージョン 0.0.1 の Linux x86-64 wheel は CI に合格しています。2026 年 12 月 15 日の確認時点で PyPI に公開ファイルはありません。Colab と他の CUDA バンドルは対象 GPU での検証が必要です。",
+  "python.guide": "Python ガイド、実行要件、ビルドコマンド",
+  "python.pypi": "PyPI で公開バージョンを確認",
   "decisions.title": "決定",
   "decisions.about": "それぞれが、ラボが選んだこと、その背景、その結果です。受け入れた記録は編集しません。新しい記録が古い記録に代わります。",
   "designs.title": "設計",

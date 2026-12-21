@@ -7,15 +7,15 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc }:
 let
-  rev = "af4b306c5ffc340a4c1a5fb8c9912da7248c28b7";
+  rev = "ce5bb16ac2f8e36ca8debd7ebf53d956a7c377d9";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1191;
+  commits = 1464;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-tKX4i7738ceZpI9ALeuJUjJ/BVVGg7aJw5fkAe3nAsc=";
+    hash = "sha256-RUOYswz60ReAu1rgqi5f6eeSV+e6bdU+g8Rmh+HuYq8=";
   };
   mergeSample = fetchurl {
     url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/e529111dc3f4c76d82ed23ba9b4e0937231ead10/site/data/merged-prs-2026-12-16.tsv";
