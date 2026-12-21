@@ -9,7 +9,7 @@ This page does not repeat it. It says what is only true of this module and this 
 
 ## What it is
 
-[OpenRig](https://github.com/mvschwarz/openrig) (`mvschwarz/openrig`, version 0.7.28, Apache-2.0) is a
+[OpenRig](https://github.com/mvschwarz/openrig) (`mvschwarz/openrig`, version 0.7.32, Apache-2.0) is a
 control plane for a team of AI coding agents. A daemon keeps the state in SQLite. Each agent is a
 "seat": a program in a tmux pane. The `rig` command starts rigs (teams), sends messages to seats
 and reads their output.
@@ -31,7 +31,7 @@ The rig has not yet done a task: see "Status today".
 
 ### Status today
 
-- OpenRig 0.7.28 runs on piabrota2 as the unit `openrig`: loopback only, `MemoryMax=4G`. Its web UI
+- OpenRig 0.7.32 runs on piabrota2 as the unit `openrig`: loopback only, `MemoryMax=4G`. Its web UI
   is at https://rig.piabrota.art, over TLS and without a login (see "The web UI").
 - Six rigs are specified. `piabrota-dev` (`openrig/specs/rigs/piabrota-dev/rig.yaml`) has three seats on
   `omp`, `dev-builder`, `dev-front-builder` and `dev-reviewer`. All run without approval prompts
@@ -140,7 +140,7 @@ a wall. The seat norms say: never read a secret.
 
 ## Packaging
 
-`openrig/package.nix` builds OpenRig from source (the tag `v0.7.28`, commit `e87d5a21...`) with
+`openrig/package.nix` builds OpenRig from source (the tag `v0.7.32`, commit `1b01bc72...`) with
 `buildNpmPackage`. The source hash and the hash of the npm dependencies are fixed. No prebuilt
 binary is used. The native addon `better-sqlite3` is compiled from its bundled source. The web UI is
 built with `tsc` and `vite`, and only its `dist` folder is installed (see "The web UI"). The package has the layout of the npm package `@openrig/cli`, so `rig` finds its daemon.
@@ -338,7 +338,7 @@ exists.
 
 ## Runtimes
 
-A runtime is what a seat runs. OpenRig 0.7.28 has six (`claude-code`, `codex`, `pi`, `omp`,
+A runtime is what a seat runs. OpenRig 0.7.32 has six (`claude-code`, `codex`, `pi`, `omp`,
 `terminal`, `stub`) and community harnesses. [`RUNTIMES.md`](RUNTIMES.md) compares them: features,
 pros, cons, a spec line, credentials, permission mapping, state and the status on this box.
 

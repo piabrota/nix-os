@@ -28,7 +28,7 @@ login. Hermes operates the rig with the `rig` CLI and the skill `hermes-rig`. Th
 
 ## The status today
 
-- OpenRig 0.7.28 runs on `piabrota2`, and its UI is on.
+- OpenRig 0.7.32 runs on `piabrota2`, and its UI is on.
 - The rig is specified in `openrig/specs/rigs/piabrota-dev/rig.yaml`. Both seats run without approval
   prompts (`permission_policy: builtin:yolo`, the owner's decision). They use the owner's Claude
   subscription.
