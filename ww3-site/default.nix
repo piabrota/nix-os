@@ -7,10 +7,10 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc, python3Packages }:
 let
-  rev = "04c736f617706bd2f17fd0d358f61a9d31194180";
+  rev = "197a0635f580c30a7efe538d50ba976154aef42e";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1467;
+  commits = 1468;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
