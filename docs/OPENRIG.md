@@ -147,6 +147,62 @@ built with `tsc` and `vite`, and only its `dist` folder is installed (see "The w
 No script of an npm package runs at build time. `nodejs_24` is the one Node on the box, and only
 OpenRig uses it. The owner accepts Node.js for OpenRig (the rule 4 of `AGENTS.md` says so).
 
+## The daily version bump
+
+`scripts/openrig-bump.sh` moves the pin of `openrig/package.nix` (`version`, `commit`, the source
+`hash` and `npmDepsHash`, and no other line). The workflow
+[`scripts/openrig-bump.workflow.yml`](../scripts/openrig-bump.workflow.yml) runs it every day at
+06:30 UTC as piabrota-ops and opens a pull request.
+
+**What it follows.** The branch `main` of `mvschwarz/openrig`, not the releases (the owner's order,
+2026-11-05). Main is unreleased code. Releases come from another branch, so the pinned commit is
+not an ancestor of main. Its `package.json` says 0.7.1, so the script builds the version string:
+the highest of `package.json`, the newest heading of `CHANGELOG.md` and the base of the current pin,
+then `-main.` and the first seven characters of the commit (for example `0.7.8-main.73cf813`). The
+daemon reports this string, and it ignores a prerelease tag when it checks `min_daemon_version`
+of a bundle: a base below the pin would refuse a bundle that the pin accepts. `rig --version` prints
+the version of upstream's `package.json` and the short commit. The commit is the proof of what runs.
+`scripts/openrig-bump.sh --channel release` follows the latest release instead, and never goes
+back. The workflow takes the same choice as its input `channel`.
+
+**One pull request.** The branch is always `agents/openrig-bump`, and the label is `openrig-bump`.
+When a pull request with this label is open, the job does not stack a second one. It computes the
+bump again from the current `main` of this repository, replaces the branch with a force push, and
+edits the title and the body of the open pull request. If upstream main has not moved since that
+pull request, the job stops without a change. The job opens a pull request only if both builds
+pass. A failed build makes the job red and opens nothing.
+
+**Install the workflow.** An agent may not write under `.github/workflows/`. Copy the draft and
+commit it:
+
+```console
+cp scripts/openrig-bump.workflow.yml .github/workflows/openrig-bump.yml
+```
+
+Run it by hand with `gh workflow run openrig-bump.yml` (add `-f channel=release` for the releases).
+It needs the same App as `flake-update.yml`: the variable `OPS_BOT_APP_ID` and the secret
+`OPS_BOT_KEY`. Pause it: disable the workflow in the Actions tab, or delete the file.
+
+**Before you merge.** The pull request is a proposal. Check these points:
+
+1. Read the list of commits in the body. Main has no release notes.
+2. Read the list of migration files. A new migration under `packages/daemon/src/db/migrations` runs
+   at the first start and only goes forward. Before the merge, take `rig snapshot <rig>` of every rig
+   and copy the daemon database (`/var/lib/openrig/.openrig/openrig.sqlite`, with its `-wal` and
+   `-shm` files, with the unit stopped: path read in `daemon-db-path.ts` of upstream, the unit sets
+   only `OPENRIG_HOME`).
+3. After the deploy, run `rig doctor`. Run `rig spec validate` on the specs against the new
+   `docs/reference/rig-spec.md` of upstream.
+4. Merge when no seat runs. The deploy restarts the unit and ends every seat (see "What a deploy
+   does to the seats").
+
+**What the bump does not prove.** The job builds the package and runs `rig --version`. It does not
+start the daemon, validate a spec or start a seat. A change of behaviour in upstream shows only on
+the box. The facts in this file and in `RUNTIMES.md` were read at an older version (0.7.7): they do not follow the pin.
+
+**Pin back.** Revert the merge commit. After a migration this is not safe: an older daemon can
+fail to read a database that a newer daemon migrated. Restore the copy of the database first.
+
 ## The web UI
 
 OpenRig has a web UI: React and vite, the package `packages/ui` of the source. `openrig/package.nix`

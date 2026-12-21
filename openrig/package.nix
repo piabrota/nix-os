@@ -9,6 +9,7 @@
 # lock's optional package @esbuild/linux-x64; nothing is downloaded. better-sqlite3
 # 13 ships prebuilt .node files in its tarball: they are removed here and the addon is compiled
 # from the bundled SQLite source. Bump `version`, `commit` and both hashes together.
+# A job bumps `version`, `commit` and both hashes: scripts/openrig-bump.sh
 { lib, buildNpmPackage, fetchFromGitHub, makeWrapper, nodejs_24 }:
 let
   version = "0.7.28";
