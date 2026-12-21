@@ -16,7 +16,7 @@ metadata:
 [OpenRig](https://github.com/mvschwarz/openrig) (v0.7.32) is a control plane for teams of coding
 agents. A daemon keeps the state. Each agent is a **seat**: a program in a tmux pane. The command
 is the systemd unit `openrig` on `127.0.0.1:7433` (the web UI is on at that address, for the
-owner, behind nginx at rig.piabrota.art, with no login since 2026-12-04; no other public port). The seats run `omp` or
+owner, behind nginx at rig.piabrota.art, with HTTP Basic Auth; no other public port). The seats run `omp` or
 Claude Code, with the same Claude subscription as you. Five rigs
 are specified: `piabrota-dev`, with a builder seat and a reviewer seat, `piabrota-dev-claude` (the same
 seats on Claude Code, `references/marola.md`), the two rigs of the

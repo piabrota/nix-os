@@ -35,8 +35,8 @@ Each change is a pull request. A merge to `main` builds the two systems and depl
 |---|---|---|
 | [`www.piabrota.art`](https://www.piabrota.art/) | The site, with [`/figures/`](https://www.piabrota.art/figures/), [`/llms.txt`](https://www.piabrota.art/llms.txt) and `/hermes/`. `piabrota.art` sends you here. | KVM 1 |
 | [`skills.piabrota.art`](https://skills.piabrota.art/) | The skills website, from [piabrota/skills](https://github.com/piabrota/skills). | KVM 1 |
-| [`hermes.piabrota.art`](https://hermes.piabrota.art/) | The Hermes dashboard ([specs](docs/HERMES.md)). | KVM 4 |
-| [`rig.piabrota.art`](https://rig.piabrota.art/) | The OpenRig web UI ([specs](docs/OPENRIG.md)). | KVM 4 |
+| [`hermes.piabrota.art`](https://hermes.piabrota.art/) | The Hermes dashboard (HTTP Basic Auth) ([specs](docs/HERMES.md)). | KVM 4 |
+| [`rig.piabrota.art`](https://rig.piabrota.art/) | The OpenRig web UI (HTTP Basic Auth) ([specs](docs/OPENRIG.md)). | KVM 4 |
 | [`metrics.piabrota.art`](https://metrics.piabrota.art/) | The metrics of the two hosts ([specs](docs/METRICS.md)). | KVM 4 |
 | [`room.piabrota.art`](https://room.piabrota.art/) | A 3D room with a radio, from [piabrota/room](https://github.com/piabrota/room). | KVM 4 |
 | [`grid.piabrota.art`](https://grid.piabrota.art/) | The same room, on its grid view. | KVM 4 |

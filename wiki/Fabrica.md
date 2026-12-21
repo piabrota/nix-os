@@ -11,7 +11,7 @@ diz o que existe hoje e o que ainda não rodou. O guia completo é
 
 Um rig, o `piabrota-dev`, com dois seats no `omp`: o `dev-builder` e o `dev-reviewer`. O OpenRig roda
 na `piabrota2` como a unidade `openrig` (só no loopback, `MemoryMax=2G`). A interface dele está em
-rig.piabrota.art, em TLS e sem login. O Hermes comanda o rig com a CLI `rig` e com a skill
+rig.piabrota.art, com TLS e autenticação HTTP Basic. O Hermes comanda o rig com a CLI `rig` e com a skill
 `hermes-rig`. A figura está em [Arquitetura](Arquitetura).
 
 ## As etapas
@@ -59,7 +59,7 @@ Os passos 2 a 5 vão rodar assim. Eles ainda não rodaram.
   `omp.yml` nega `git push`, `gh` e `sudo`.
 - Nenhum segredo numa spec, numa tarefa ou numa mensagem.
 - No máximo dois seats ao mesmo tempo.
-- A interface fica atrás de TLS, sem login. Ela tem um terminal para cada seat: veja
+- A interface fica com TLS e autenticação HTTP Basic. Ela tem um terminal para cada seat: veja
   [Operação](Operacao).
 
 ## O que vem depois, e o que não está provado
