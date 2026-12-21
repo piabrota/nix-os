@@ -11,7 +11,7 @@
 [![NixOS 26.05](https://img.shields.io/badge/NixOS-26.05-1682D4?style=flat-square&logo=nixos&logoColor=white)](docs/STRUCTURE.md#what-it-pins)
 [![license: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-1682D4?style=flat-square)](#license)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-1682D4?style=flat-square)](https://deepwiki.com/piabrota/nix-os)
-[![Hermes Agent v0.23.6](https://img.shields.io/badge/Hermes_Agent-v0.23.6-1682D4?style=flat-square)](docs/HERMES.md)
+[![Hermes Agent v1.0.8](https://img.shields.io/badge/Hermes_Agent-v1.0.8-1682D4?style=flat-square)](docs/HERMES.md)
 [![hosts: piabrota + piabrota2](https://img.shields.io/badge/hosts-piabrota_%2B_piabrota2-1682D4?style=flat-square)](https://www.piabrota.art/hosts)
 [![llms.txt: all the work of h0ffmann](https://img.shields.io/badge/llms.txt-all_the_work_of_h0ffmann-1682D4?style=flat-square)](llms.txt)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/h0ffmann/badge.svg)](https://hub.xerj.org/contributors/h0ffmann)
@@ -35,8 +35,8 @@ Each change is a pull request. A merge to `main` builds the two systems and depl
 |---|---|---|
 | [`www.piabrota.art`](https://www.piabrota.art/) | The site, with [`/figures/`](https://www.piabrota.art/figures/), [`/llms.txt`](https://www.piabrota.art/llms.txt) and `/hermes/`. `piabrota.art` sends you here. | KVM 1 |
 | [`skills.piabrota.art`](https://skills.piabrota.art/) | The skills website, from [piabrota/skills](https://github.com/piabrota/skills). | KVM 1 |
-| [`hermes.piabrota.art`](https://hermes.piabrota.art/) | The Hermes dashboard ([specs](docs/HERMES.md)). | KVM 4 |
-| [`rig.piabrota.art`](https://rig.piabrota.art/) | The OpenRig web UI ([specs](docs/OPENRIG.md)). | KVM 4 |
+| [`hermes.piabrota.art`](https://hermes.piabrota.art/) | The Hermes dashboard (HTTP Basic Auth) ([specs](docs/HERMES.md)). | KVM 4 |
+| [`rig.piabrota.art`](https://rig.piabrota.art/) | The OpenRig web UI (HTTP Basic Auth) ([specs](docs/OPENRIG.md)). | KVM 4 |
 | [`metrics.piabrota.art`](https://metrics.piabrota.art/) | The metrics of the two hosts ([specs](docs/METRICS.md)). | KVM 4 |
 | [`room.piabrota.art`](https://room.piabrota.art/) | A 3D room with a radio, from [piabrota/room](https://github.com/piabrota/room). | KVM 4 |
 | [`grid.piabrota.art`](https://grid.piabrota.art/) | The same room, on its grid view. | KVM 4 |

@@ -32,7 +32,7 @@ with that version.
 |---|---|---|
 | [nixpkgs](https://github.com/NixOS/nixpkgs/tree/nixos-26.05) `nixos-26.05` | [`9bb5222`](https://github.com/NixOS/nixpkgs/commit/9bb52223f4f6a0cc606fd0852d8784f896c137d5) (2026-11-01) | the system; `system.stateVersion` is 26.05 |
 | [deploy-rs](https://github.com/serokell/deploy-rs) | [`1cec052`](https://github.com/serokell/deploy-rs/commit/1cec0527bd09074bbee6d4461900ce5d58267217) (2026-10-19) | the activation and its rollback; the `deploy` binary comes from nixpkgs, so CI does not compile it |
-| [hermes-agent](https://github.com/NousResearch/hermes-agent) [`v0.23.6`](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6) | [`a6d60eda`](https://github.com/NousResearch/hermes-agent/commit/a6d60eda2aa6d0bf59189a79647ca8e35600a141) (2026-12-03) | Hermes Agent's package and NixOS module (`hermes.nix`); pinned to a release tag in `flake.nix`; it keeps its own nixpkgs (unstable), for which its build is made |
+| [hermes-agent](https://github.com/NousResearch/hermes-agent) [`v1.0.8`](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) | [`a6a70598`](https://github.com/NousResearch/hermes-agent/commit/a6a705983d77be85fa50121eb5f7768f4f6c321d) (2026-12-20) | Hermes Agent's package and NixOS module (`hermes.nix`); pinned to a release tag in `flake.nix`; it keeps its own nixpkgs (unstable), for which its build is made |
 
 `flake.lock` is the truth; this table is what it held on 2026-11-07. The Hermes badge at the top is
 edited by hand: change it with the pin. Update nixpkgs with `nix flake update` in a pull request; the
