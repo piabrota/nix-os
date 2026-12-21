@@ -650,6 +650,7 @@ pub fn render(
   release: String,
   rev: String,
   commit_count: String,
+  merges: List(String),
   adrs: List(Record),
   wfips: List(Record),
   notes: List(Note),
@@ -680,6 +681,7 @@ pub fn render(
       "pub const record_title = " <> lit(record_title) <> "\n",
       "pub const latest_release = " <> lit(release) <> "\n",
       "pub const revision = " <> lit(rev) <> "\n",
+      items("merges", "String", list.map(merges, lit)),
       "pub const commits = " <> lit(commit_count) <> "\n",
       items(
         "tools",
@@ -936,6 +938,7 @@ pub fn main() -> Nil {
       latest_release(read(root <> "RELEASES.md")),
       revision(),
       commits(),
+      merge_ids(read("../data/merged-prs.tsv")),
       sectioned_records("docs/ADRs.md", "ADR-"),
       records("docs/WFIPs/", "WFIP-", "Created"),
       notes,
@@ -988,4 +991,20 @@ pub fn main() -> Nil {
       <> "\n"
       <> items("full_timings", "#(String, String, String)", full_timings),
   )
+}
+
+pub fn merge_ids(rows: String) -> List(String) {
+  rows
+  |> string.split("\n")
+  |> list.filter_map(fn(row) {
+    case string.split(row, "\t") {
+      [id, date, "User"] ->
+        case is_number(id) && string.starts_with(date, "2026-12-16T") {
+          True -> Ok(id)
+          False -> Error(Nil)
+        }
+      _ -> Error(Nil)
+    }
+  })
+  |> list.unique
 }

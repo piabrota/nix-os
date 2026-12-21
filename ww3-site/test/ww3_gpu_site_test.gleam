@@ -24,8 +24,8 @@ fn escaped(s: String) -> String {
 }
 
 const sections = [
-  "research", "numbers", "tools", "figures", "port", "decisions", "designs",
-  "cite",
+  "research", "numbers", "tools", "python", "figures", "port", "decisions",
+  "designs", "cite",
 ]
 
 // One source, four pages: each sentence is a key of site/locales/<lang>.json.
@@ -58,6 +58,17 @@ pub fn the_page_in_each_language_test() {
   assert string.contains(pt, "href=\"../style.css\"")
   assert string.contains(pt, "src=\"../archify/")
   assert string.contains(pt, "href=\"#research\"")
+}
+
+pub fn python_documentation_is_indexed_test() {
+  list.each(app.languages, fn(language) {
+    let #(code, _, _) = language
+    let page = prerender.render(code)
+    assert string.contains(page, "href=\"#python\"")
+    assert string.contains(page, "from ww3_gpu import run")
+    assert string.contains(page, "/blob/main/python/README.md")
+    assert app.t(code, "python.title") != "python.title"
+  })
 }
 
 // Each page links to the three others, named in their own languages.
@@ -136,15 +147,18 @@ pub fn no_script_test() {
   assert !string.contains(html(), "<script")
 }
 
-// The number of commits is on the page when the build knows it.
-pub fn the_commits_test() {
-  case content.commits {
-    "" -> Nil
-    n -> {
-      assert string.contains(html(), n <> " commits")
-      Nil
-    }
-  }
+pub fn live_approval_badge_test() {
+  list.each(app.languages, fn(language) {
+    let page = prerender.render(language.0)
+    assert list.length(string.split(page, "badges%2Fmerged.json")) == 2
+    assert string.contains(page, app.t(language.0, "numbers.approved"))
+    assert string.contains(page, "/commit/" <> content.revision)
+    assert !string.contains(page, "TALK.md")
+    assert string.contains(page, "README")
+    assert list.length(string.split(page, "class=\"explain\"")) == 3
+    assert !string.contains(page, " commits · ")
+    assert !string.contains(page, " commits</li>")
+  })
 }
 
 // Every tool of the reference toolchain is a row of the table.
@@ -157,31 +171,19 @@ pub fn every_tool_test() {
   })
 }
 
-// Every Archify figure is its committed PNG, with its question and a link to its PDF; the image
-// carries no class and no style, so the page never dresses it.
+// Keep the gallery accessible without embedding every drawing.
 pub fn every_figure_test() {
   let page = html()
   assert content.figures != []
   list.each(content.figures, fn(f) {
-    assert string.contains(page, "src=\"archify/" <> f.slug <> ".png\"")
+    assert string.contains(page, "archify/" <> f.slug <> ".png")
     assert string.contains(page, "docs/archify/" <> f.slug <> ".pdf")
-    // A click on the picture opens its HTML page.
-    assert string.contains(
-      page,
-      "<a href=\"" <> app.figures_site <> f.slug <> "/\"><img",
-    )
-    // Its drawn size, so the page never shrinks it to the text column.
-    assert f.width != "" && f.height != ""
-    assert string.contains(page, "width=\"" <> f.width <> "\"")
-    // A drawing with no row in docs/archify/README.md is captioned with its name.
-    let caption = case f.question {
-      "" -> f.slug
-      q -> q
-    }
-    assert string.contains(page, "<figcaption>" <> escaped(caption) <> " ")
+    assert string.contains(page, app.figures_site <> f.slug <> "/")
+    assert string.contains(page, "id=\"" <> f.slug <> "\"")
   })
-  assert !string.contains(page, "<img class")
-  assert !string.contains(page, "style=")
+  assert list.length(string.split(page, "src=\"archify/")) == 3
+  assert string.contains(page, "id=\"forecast\"")
+  assert string.contains(page, "id=\"effort\"")
 }
 
 pub fn every_benchmark_number_test() {
