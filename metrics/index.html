@@ -154,7 +154,13 @@ function build(host) {
   var doms = el("ul", "doms"); if (!workstation) { body.appendChild(top); body.appendChild(doms); }
   var facts = el("dl", "facts"), f = { vcpus: fact("vCPUs"), up: fact("Uptime"), load: fact("Load 1 / 5 / 15"), procs: fact("Processes"), svcs: fact("Services up"),
     threads: fact("Threads"), run: fact("Running / blocked"), forks: fact("Forks / s"), ctxt: fact("Ctx switches / s"), fds: fact("Open files"), disk: fact("Disk /") };
-  var hardware = { cpu: fact("CPU package"), gpu: fact("GPU usage"), vram: fact("VRAM used"), temp: fact("GPU temperature") };
+  var hardware = {
+    cpu: fact("CPU package"), gpu: fact("GPU activity"), memory: fact("GPU memory activity"),
+    vram: fact("VRAM used"), temp: fact("GPU temperature"), power: fact("GPU power"),
+    graphicsClock: fact("Graphics clock"), memoryClock: fact("Memory clock"), pstate: fact("P-state"),
+    encoder: fact("Video encoder"), decoder: fact("Video decoder"),
+    rx: fact("PCIe receive"), tx: fact("PCIe transmit")
+  };
   var keys = workstation ? ["vcpus", "up", "load", "procs", "disk"] : Object.keys(f);
   keys.forEach(function (k) { facts.appendChild(f[k].root); });
   body.appendChild(facts);
@@ -256,12 +262,22 @@ function draw(v) {
   var d = obj(v.data), mem = obj(d.mem), cpu = obj(d.cpu), disk = obj(d.disk), load = arr(d.load);
   if (v.workstation) {
     var gpu = obj(d.gpu), os = str(obj(d.system).os);
-    var degrees = function (x) { return num(x) === null ? "–" : x.toFixed(0) + " °C"; };
+    var measured = function (x, unit, decimals) { return num(x) === null ? "–" : x.toFixed(decimals || 0) + " " + unit; };
     v.tag.textContent = (os || "Ubuntu") + " · workstation";
-    put(v.hardware.cpu, degrees(d.cpu_temp_c));
+    put(v.hardware.cpu, measured(d.cpu_temp_c, "°C"));
     put(v.hardware.gpu, pct(gpu.usage_pct));
     put(v.hardware.vram, bytes(gpu.vram_used_bytes) + " / " + bytes(gpu.vram_total_bytes));
-    put(v.hardware.temp, degrees(gpu.temp_c));
+    put(v.hardware.temp, measured(gpu.temp_c, "°C"));
+    put(v.hardware.memory, pct(gpu.memory_activity_pct), "Time spent reading or writing GPU memory");
+    put(v.hardware.graphicsClock, measured(gpu.graphics_clock_mhz, "MHz"));
+    put(v.hardware.memoryClock, measured(gpu.memory_clock_mhz, "MHz"));
+    put(v.hardware.power, num(gpu.power_limit_w) === null ? measured(gpu.power_w, "W", 1) :
+      measured(gpu.power_w, "W", 1) + " / " + measured(gpu.power_limit_w, "W"));
+    put(v.hardware.pstate, gpu.pstate);
+    put(v.hardware.encoder, pct(gpu.encoder_pct));
+    put(v.hardware.decoder, pct(gpu.decoder_pct));
+    put(v.hardware.rx, measured(gpu.pcie_rx_mb_per_s, "MB/s"));
+    put(v.hardware.tx, measured(gpu.pcie_tx_mb_per_s, "MB/s"));
   }
   var n0 = function (x, dg) { x = num(x); return x === null ? "–" : x.toFixed(dg || 0); };
   sites(v, d);

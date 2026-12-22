@@ -62,6 +62,11 @@ readers can ignore does not change `v`. A change of meaning, or a key that must 
 | `cpu_temp_c` | CPU package temperature in degrees Celsius, when a workstation sensor is available. |
 | `gpu.usage_pct`, `gpu.temp_c` | First NVIDIA GPU's utilization and temperature in degrees Celsius, when available. |
 | `gpu.vram_used_bytes`, `gpu.vram_total_bytes` | Used and total memory of the first NVIDIA GPU, in bytes. |
+| `gpu.memory_activity_pct` | Percent of the driver sample spent reading or writing GPU memory. |
+| `gpu.graphics_clock_mhz`, `gpu.memory_clock_mhz` | Current graphics and memory clocks in MHz. |
+| `gpu.power_w`, `gpu.power_limit_w`, `gpu.pstate` | GPU power draw and limit in watts, and the NVIDIA performance state. |
+| `gpu.encoder_pct`, `gpu.decoder_pct` | Video engine activity in percent. |
+| `gpu.pcie_rx_mb_per_s`, `gpu.pcie_tx_mb_per_s` | GPU PCIe receive and transmit rates in MB/s as reported by NVIDIA. |
 | `system.os` | Ubuntu version of the workstation. |
 | `cpu.cores` | The same for each vCPU, in order. |
 | `cpu.warming` | `true` only on the first run after a boot or a lost state: the CPU numbers are 0 then. Absent otherwise. |

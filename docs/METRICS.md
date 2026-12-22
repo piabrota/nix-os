@@ -365,7 +365,8 @@ lower, or change that constant too.
 
 The workstation card shows aggregate CPU and per-vCPU utilization, memory, disk, load, uptime,
 process count, and the Ubuntu version. It reads CPU package temperature from hwmon and uses
-`nvidia-smi` for the first NVIDIA GPU's utilization, used and total VRAM, and temperature. If a
+`nvidia-smi` for the first NVIDIA GPU's activity, VRAM activity and capacity, temperature, graphics and memory
+clocks, power draw and limit, performance state, video engine activity, and PCIe throughput. If a
 sensor is unavailable, its reading is omitted. Both the collector and the VPS pull filter the
 snapshot before serving it. The public file contains no process, account, or service names.
 

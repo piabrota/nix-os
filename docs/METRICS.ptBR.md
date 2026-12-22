@@ -348,7 +348,9 @@ menos, ou mude essa constante também.
 
 O cartão da estação mostra uso agregado de CPU e por vCPU, memória, disco, carga, tempo ligado,
 total de processos e versão do Ubuntu. A temperatura do processador vem do hwmon. O `nvidia-smi`
-mede o uso, a VRAM usada e total e a temperatura da primeira GPU NVIDIA. Se um sensor estiver
+mede a atividade, a VRAM usada e total, a atividade da memória, a temperatura, os clocks de
+gráficos e memória, o consumo e limite de potência, o estado de desempenho, a atividade dos
+motores de vídeo e as taxas de PCIe da primeira GPU NVIDIA. Se um sensor estiver
 indisponível, sua leitura é omitida. O coletor e o VPS filtram a amostra antes da publicação.
 O arquivo público não contém nomes de processos, contas ou serviços.
 

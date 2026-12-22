@@ -158,6 +158,18 @@ object Export:
         gauge("gpu_usage_percent", "GPU usage", h, d("gpu")("usage_pct")) ++
         gauge("gpu_vram_used_bytes", "GPU memory in use", h, d("gpu")("vram_used_bytes")) ++
         gauge("gpu_vram_total_bytes", "Total GPU memory", h, d("gpu")("vram_total_bytes")) ++
+        gauge("gpu_memory_activity_percent", "GPU memory read or write activity", h, d("gpu")("memory_activity_pct")) ++
+        gauge("gpu_graphics_clock_mhz", "GPU graphics clock", h, d("gpu")("graphics_clock_mhz")) ++
+        gauge("gpu_memory_clock_mhz", "GPU memory clock", h, d("gpu")("memory_clock_mhz")) ++
+        gauge("gpu_power_watts", "GPU board power", h, d("gpu")("power_w")) ++
+        gauge("gpu_power_limit_watts", "GPU power limit", h, d("gpu")("power_limit_w")) ++
+        gauge("gpu_encoder_percent", "GPU video encoder activity", h, d("gpu")("encoder_pct")) ++
+        gauge("gpu_decoder_percent", "GPU video decoder activity", h, d("gpu")("decoder_pct")) ++
+        gauge("gpu_pcie_rx_mb_per_second", "GPU PCIe receive throughput", h, d("gpu")("pcie_rx_mb_per_s")) ++
+        gauge("gpu_pcie_tx_mb_per_second", "GPU PCIe transmit throughput", h, d("gpu")("pcie_tx_mb_per_s")) ++
+        (d("gpu")("pstate") match
+          case Str(state) => gauge("gpu_pstate_info", "GPU performance state", by(Label.State, state), Json.num(1L))
+          case _ => None) ++
         (system("os") match
           case Str(v) => gauge("os_info", "Operating system version", by(Label.Version, v), Json.num(1L))
           case _      => None) ++
