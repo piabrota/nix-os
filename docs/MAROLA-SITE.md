@@ -24,6 +24,20 @@ contract: read it before you change one.
 | `marola-backup.timer` | Daily: `marola.db` (SQLite's `.backup`), `csrf.key` and `studies/` into `/var/backups/marola`; database copies older than 14 days are deleted. Same disk: copy it off the box if the studies matter. |
 | nginx | `domain` and each name in `aliases` (the same site, a vhost and a certificate each) over HTTPS, HSTS, 1 MB bodies except 21 MB on `/submit`, `/en/submit` and `/api/v1/studies` (not buffered); `X-Forwarded-For` replaced with `$remote_addr`. Each name in `redirects` answers 301 to `domain`. |
 
+## CEMADEN bulletin refresh
+
+On piabrota2, `marola-alerts-refresh.timer` checks for the day's bulletin every
+30 minutes from 03:00 through 17:30 in São Paulo. A failed fetch leaves the
+previous bulletin available. Nginx serves the refreshed file at
+`/alerts.json` and falls back to the site's packaged copy until the local
+snapshot exists. The GitHub workflow still updates the packaged fallback.
+
+```sh
+systemctl list-timers marola-alerts-refresh.timer
+journalctl -u marola-alerts-refresh.service -n 20 --no-pager
+curl -fsS https://marola.dev/alerts.json
+```
+
 ## Global wave forecasts in MLflow
 
 The Marola site workflow runs global WAVEWATCH III on piabrota3 for the four
