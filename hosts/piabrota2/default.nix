@@ -124,7 +124,11 @@
   # tyler-durden-bot, off until the owner has made the App, written /var/lib/tyler-durden-secrets/app.env
   # and WEBHOOK_SECRET in hermes.env, and pointed tyler.piabrota.art here (docs/TYLER-DURDEN.md).
   piabrota.tylerDurden.enable = false;
-  environment.etc."piabrota/metrics-tunnel.pub".source = ../../keys/metrics-tunnel.pub;
+  environment.etc."piabrota/metrics-tunnel.pub" = {
+    source = ../../keys/metrics-tunnel.pub;
+    # Copy the key to /etc, like NixOS's own authorized keys files, for sshd StrictModes.
+    mode = "0444";
+  };
   # Live metrics (metrics.nix, docs/METRICS.md): the page at metrics.piabrota.art, which must point at
   # this box, this host's own collector, and the pull of piabrota's file.
   piabrota.metrics = {
