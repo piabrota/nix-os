@@ -258,17 +258,6 @@ rec {
       state = "none";
     }
     {
-      name = "ihero";
-      glyph = "🎶";
-      lane = "play";
-      blurb = "A FOSS music player and game, in Rust. Coming: the repository holds only its licence.";
-      lang = "Rust, planned";
-      licence = "MPL-2.0";
-      pushed = "2026-11-01";
-      commits = { human = 1; agent = 0; };
-      state = "coming";
-    }
-    {
       # Personal repository of aracyla; facts read from GitHub on 2026-11-08.
       name = "ondecomer";
       glyph = "🍴";
@@ -279,8 +268,19 @@ rec {
       lang = "TypeScript";
       licence = "Apache-2.0";
       pushed = "2026-11-06";
-      site = "aracyla.github.io/onde-comer";
+      site = "aracyla.github.io/onde-comer/en/";
       state = "live";
+    }
+    {
+      name = "ihero";
+      glyph = "🎶";
+      lane = "play";
+      blurb = "A FOSS music player and game, in Rust. Coming: the repository holds only its licence.";
+      lang = "Rust, planned";
+      licence = "MPL-2.0";
+      pushed = "2026-11-01";
+      commits = { human = 1; agent = 0; };
+      state = "coming";
     }
     {
       # Personal repository of h0ffmann, formerly named dogma; facts read from GitHub on 2026-11-09.

@@ -64,9 +64,9 @@ font file is stored here.
   the top left corner, as on picasso.
 - Content is at most 1040 px wide, with 20 px gutters; below 760 px the drawing moves above the
   title, and below 420 px the buttons fill the row.
-- A: tiles in a grid of the profile's lanes, the incubating lane last; three tiles are filled,
+- A: tiles in a grid of the profile's lanes, the incubating lane last; four tiles are filled,
   across the row: ww3-gpu's in `--sea`, first, before mu's (the owner, 2026-11-11), then mu's
-  (the company chart) and proof's (the incubating project) in `--accent`.
+  (the company chart), Onde Comer’s (first in Play), and proof’s (the incubating project) in `--accent`.
   B: the wordmark, and the tiles of A right after it. C: one terminal on `--surface`.
 - **/hermes** is not a design and has no place in the switcher: its hero carries the hermes mark
   (below, "Marks") where the others carry a drawing, its numbers are facts in mono, and its
@@ -92,7 +92,7 @@ font file is stored here.
   two from 600 px, on 4 tracks; three from 960 px, on 6 tracks. A card spans 2 tracks, the cards of
   a row have one height, and the gap is 14 px both ways. The last row stretches: at 3 up, one card
   left takes the row and two share it in halves; at 2 up, one card left takes the row. The filled
-  tiles (ww3-gpu, mu, proof) take a row and are not counted. A plain tile that stretches turns to a row: the
+  tiles take a row and are not counted. A plain tile that stretches turns to a row: the
   logo and the tags on the left, the name, the blurb and the footer on the right. The four layers
   are 1, 2 and 4 up; on the figures page the cards are 1 and 2 up, and an odd last card takes the
   row with its preview at the side. At 3 up the board's cards stack the avatar over the text.
