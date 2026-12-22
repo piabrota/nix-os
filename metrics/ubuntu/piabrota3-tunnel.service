@@ -1,0 +1,13 @@
+[Unit]
+Description=Forward the piabrota3 snapshot to piabrota2 loopback
+Requires=piabrota3-http.service
+After=piabrota3-http.service
+
+[Service]
+ExecStart=/usr/bin/ssh -F /dev/null -NT -i %h/.ssh/piabrota3-metrics -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -R 127.0.0.1:19109:127.0.0.1:19108 metrics-tunnel@hermes.piabrota.art
+Restart=always
+RestartSec=10s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

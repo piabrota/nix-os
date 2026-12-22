@@ -2,18 +2,18 @@
 
 [Português](METRICS.ptBR.md)
 
-A small home-made page shows the metrics of the two machines almost live. It is at
+A small home-made page shows the metrics of the three machines almost live. It is at
 https://metrics.piabrota.art, on piabrota2. The module is `metrics.nix`. Everything is off by
 default; each host turns on what is its own. The data file format is in
 [metrics/SCHEMA.md](../metrics/SCHEMA.md).
 
 ## What it shows and what it does not
 
-The page is a static `metrics/index.html` (under 20 KB, no external request, vanilla JS). Every 5 s
-it reads `/data/piabrota.json` and `/data/piabrota2.json` and keeps the last 60 samples in the
+The page is a static `metrics/index.html` (under 24 KiB, no external request, vanilla JS). Every 5 s
+it reads the three host JSON files under `/data/` and keeps the last 60 samples in the
 memory of the tab only.
 
-It shows, for each host:
+The two VPS cards show:
 
 - CPU, used memory (MemTotal minus MemAvailable) and the disk of `/`.
 - The 10 processes that use the most memory (RSS) and the 10 that use the most CPU.
@@ -360,3 +360,34 @@ lower, or change that constant too.
   nix run .#piabrota -- metrics-preview healthy 8080   # open http://127.0.0.1:8080/
   just metrics-preview healthy
   ```
+
+## Ubuntu workstation (piabrota3)
+
+The workstation card shows aggregate CPU and per-vCPU utilization, memory, disk, load, uptime,
+process count, and the Ubuntu version. It reads CPU package temperature from hwmon and uses
+`nvidia-smi` for the first NVIDIA GPU's utilization, used and total VRAM, and temperature. If a
+sensor is unavailable, its reading is omitted. Both the collector and the VPS pull filter the
+snapshot before serving it. The public file contains no process, account, or service names.
+
+Ubuntu runs a user timer every 10 seconds. A loopback HTTP server serves the snapshot to an outbound
+SSH reverse forward. On piabrota2, only `127.0.0.1:19109` accepts the forwarded connection and a
+10-second timer pulls from it. The dedicated SSH account accepts public-key authentication and
+allows only that listener. If the workstation suspends or the link drops, the dashboard marks
+its last snapshot offline after 30 seconds.
+
+1. In a checkout of this revision on Ubuntu, install the collector into the user Nix profile
+   with `nix profile add .#piabrota`. BusyBox must provide the `httpd` applet at `/usr/bin/busybox`.
+2. The private client key is `~/.ssh/piabrota3-metrics` on Ubuntu. For initial setup or rotation,
+   create a dedicated key with `ssh-keygen -t ed25519 -N '' -f ~/.ssh/piabrota3-metrics`.
+   Update `keys/metrics-tunnel.pub` with the public half in a PR. The piabrota2 configuration
+   installs it as `/etc/piabrota/metrics-tunnel.pub` when deployed.
+3. Verify the VPS host key for `hermes.piabrota.art` against the VPS console and add it to
+   `~/.ssh/known_hosts`. The tunnel enforces strict host-key verification.
+4. Copy the units under `metrics/ubuntu/` into `~/.config/systemd/user/`, run
+   `systemctl --user daemon-reload`, then run
+   `systemctl --user enable --now piabrota3-tunnel.service`. If monitoring should start before
+   login, enable lingering for the Ubuntu account with `loginctl enable-linger "$USER"`.
+
+Check `/data/piabrota3.json`, `/data/all.json` and `/metrics` after the piabrota2 deployment and
+tunnel setup. Run the integration test with
+`nix build --no-link -L .#checks.x86_64-linux.metrics`.

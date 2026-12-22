@@ -13,7 +13,7 @@
 let
   inherit (lib) mkEnableOption mkIf mkMerge mkOption types;
   cfg = config.piabrota.metrics;
-  anyOn = cfg.collector.enable || cfg.probe.enable || cfg.web.enable || cfg.publish.enable || cfg.pull.enable;
+  anyOn = cfg.collector.enable || cfg.probe.enable || cfg.web.enable || cfg.publish.enable || cfg.pull.enable || cfg.workstation.enable;
   outDir = "/run/metrics-web";
   # On disk, beside access.log: nginx's logrotate rule (/var/log/nginx/*.log) rotates it weekly.
   visitsLog = "/var/log/nginx/visits.log";
@@ -452,6 +452,8 @@ in
       };
     };
 
+    workstation.enable = mkEnableOption "pull aggregate piabrota3 metrics through a loopback SSH forward";
+
     pull = {
       enable = mkEnableOption "the pull timer: `piabrota metrics-pull` fetches another host's published file";
       url = mkOption {
@@ -594,6 +596,51 @@ in
       systemd.timers.metrics-export = timer "metrics-export" cfg.collector.interval;
     })
 
+    (mkIf cfg.workstation.enable {
+      users.groups.metrics-tunnel = { };
+      users.users.metrics-tunnel = {
+        isSystemUser = true;
+        group = "metrics-tunnel";
+      };
+      services.openssh.extraConfig = ''
+        Match User metrics-tunnel
+          AuthenticationMethods publickey
+          AuthorizedKeysFile /etc/piabrota/metrics-tunnel.pub
+          AllowTcpForwarding remote
+          PermitListen 127.0.0.1:19109
+          GatewayPorts no
+          AllowAgentForwarding no
+          AllowStreamLocalForwarding no
+          X11Forwarding no
+          PermitTunnel no
+          PermitTTY no
+          ClientAliveInterval 10
+          ClientAliveCountMax 2
+          MaxSessions 0
+        Match all
+      '';
+      systemd.services.metrics-pull-piabrota3 = {
+        description = "Fetch aggregate Ubuntu metrics through the private SSH forward";
+        restartIfChanged = false;
+        path = [ pkgs.curl ];
+        environment = {
+          METRICS_PULL_URL = "http://127.0.0.1:19109/piabrota3.json";
+          METRICS_PULL_NAME = "piabrota3";
+          METRICS_AGGREGATE = "1";
+          OUT_DIR = outDir;
+        };
+        serviceConfig = sandbox // {
+          ExecStart = command "metrics-pull";
+          RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" ];
+          IPAddressDeny = "any";
+          IPAddressAllow = "localhost";
+          LogRateLimitIntervalSec = "1h";
+          LogRateLimitBurst = 3;
+        };
+      };
+      systemd.timers.metrics-pull-piabrota3 = timer "metrics-pull-piabrota3" 10;
+    })
+
     (mkIf cfg.pull.enable {
       assertions = [{
         assertion = cfg.pull.url != "";
@@ -647,7 +694,7 @@ in
         enable = true;
         recommendedTlsSettings = true;
         serverTokens = false;
-        # A public page: this limits a scraper. A tab that polls two files every 5 s stays far below it.
+        # A public page: this limits a scraper. A tab that polls three files every 5 s stays far below it.
         appendHttpConfig = ''
           limit_req_zone $binary_remote_addr zone=metrics_web:1m rate=10r/s;
           limit_conn_zone $binary_remote_addr zone=metrics_conn:1m;

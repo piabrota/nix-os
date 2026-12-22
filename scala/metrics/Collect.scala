@@ -37,7 +37,7 @@ object Collect:
       val prev = Previous.parse(read(state))
       val sample = Sampler.sample(Readings.of(config), prev, config, Host.sysConf, Host.now())
       Host.write(tmpState, sample.counters.render)
-      Host.write(tmpOut, sample.json)
+      Host.write(tmpOut, if config.name == "piabrota3" then Workstation.sample(sample.json) else sample.json)
       // The state first: a crash between the two moves costs one sample, never a wrong number.
       Host.move(tmpState, state)
       Host.move(tmpOut, out)

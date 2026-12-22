@@ -124,6 +124,7 @@
   # tyler-durden-bot, off until the owner has made the App, written /var/lib/tyler-durden-secrets/app.env
   # and WEBHOOK_SECRET in hermes.env, and pointed tyler.piabrota.art here (docs/TYLER-DURDEN.md).
   piabrota.tylerDurden.enable = false;
+  environment.etc."piabrota/metrics-tunnel.pub".source = ../../keys/metrics-tunnel.pub;
   # Live metrics (metrics.nix, docs/METRICS.md): the page at metrics.piabrota.art, which must point at
   # this box, this host's own collector, and the pull of piabrota's file.
   piabrota.metrics = {
@@ -135,6 +136,7 @@
     # The visits of each site in the last 24 h, from a log of the pages browsers got (docs/METRICS.md, "Visits").
     visits.enable = true;
     web.enable = true;
+    workstation.enable = true;
     pull = {
       enable = true;
       url = "https://www.piabrota.art/_metrics/piabrota.json";

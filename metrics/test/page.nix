@@ -19,7 +19,7 @@ let
 
   # The page may name http://www.w3.org/2000/svg: it is an XML namespace, not a request.
   checks = {
-    "page is under 20 KB" = builtins.stringLength page < 20480;
+    "page is under 24 KiB" = builtins.stringLength page < 24576;
     "no URL to another host" = builtins.all (u: u == "http://www.w3.org/2000/svg") (matches "https?://[^\"' )]+" page);
     "no protocol-relative URL" = count "(src|href)=\"//" page == 0;
     "no innerHTML" = count "innerHTML" page == 0;

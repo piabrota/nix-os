@@ -1,0 +1,73 @@
+{
+  "v": 1,
+  "host": "piabrota3",
+  "label": "piabrota3",
+  "ts": -2,
+  "interval": 10,
+  "uptime_s": 23710,
+  "vcpus": 32,
+  "load": [
+    3.71,
+    2.95,
+    2.42
+  ],
+  "cpu": {
+    "total_pct": 31,
+    "cores": [
+      44,
+      32,
+      48,
+      16,
+      41,
+      30,
+      36,
+      22,
+      19,
+      23,
+      33,
+      44,
+      32,
+      69,
+      12,
+      14,
+      19,
+      23,
+      33,
+      44,
+      32,
+      69,
+      12,
+      14,
+      19,
+      23,
+      33,
+      44,
+      32,
+      69,
+      12,
+      14
+    ]
+  },
+  "mem": {
+    "total": 197796651008,
+    "used": 30214909952,
+    "available": 167581741056,
+    "swap_total": 8589930496,
+    "swap_used": 0
+  },
+  "disk": {
+    "root_total": 7971459301376,
+    "root_used": 1975684956160
+  },
+  "procs_total": 486,
+  "system": {
+    "os": "Ubuntu 26.04.1 LTS"
+  },
+  "cpu_temp_c": 51,
+  "gpu": {
+    "usage_pct": 64,
+    "vram_used_bytes": 5390729216,
+    "vram_total_bytes": 25757220864,
+    "temp_c": 48
+  }
+}

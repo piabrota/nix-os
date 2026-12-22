@@ -4,6 +4,9 @@
 `/run/metrics-web/<name>.json`, every 10 seconds, and never a half file: it writes a temp file in the same folder and renames it. The page reads it at
 `/data/<name>.json`. The file stays under 8 KB.
 
+The workstation file contains aggregate metrics and OS version. Only the VPS files include
+process and unit names, deployed inventory, and public site data.
+
 A reader must ignore keys it does not know and survive keys that are missing. A new key that old
 readers can ignore does not change `v`. A change of meaning, or a key that must go, makes `v` 2.
 
@@ -48,7 +51,7 @@ readers can ignore does not change `v`. A change of meaning, or a key that must 
 | Key | Meaning |
 |---|---|
 | `v` | Schema version, 1. |
-| `host` | The name the file is for: `piabrota` or `piabrota2` (`piabrota.metrics.name`). Not the hostname. |
+| `host` | The name the file is for: `piabrota`, `piabrota2` or `piabrota3`. |
 | `label` | What the page calls the host. |
 | `ts` | Unix seconds when the run started. The page marks the host offline when this is more than 30 s old. |
 | `interval` | Seconds between runs, as set by `piabrota.metrics.collector.interval`. |
@@ -56,6 +59,10 @@ readers can ignore does not change `v`. A change of meaning, or a key that must 
 | `vcpus` | Number of `cpuN` lines in `/proc/stat`. |
 | `load` | 1, 5 and 15 minute load average. |
 | `cpu.total_pct` | Busy share of all vCPUs together, 0 to 100, between this run and the last. Busy is everything but idle and iowait. |
+| `cpu_temp_c` | CPU package temperature in degrees Celsius, when a workstation sensor is available. |
+| `gpu.usage_pct`, `gpu.temp_c` | First NVIDIA GPU's utilization and temperature in degrees Celsius, when available. |
+| `gpu.vram_used_bytes`, `gpu.vram_total_bytes` | Used and total memory of the first NVIDIA GPU, in bytes. |
+| `system.os` | Ubuntu version of the workstation. |
 | `cpu.cores` | The same for each vCPU, in order. |
 | `cpu.warming` | `true` only on the first run after a boot or a lost state: the CPU numbers are 0 then. Absent otherwise. |
 | `mem.total`, `mem.available` | `MemTotal` and `MemAvailable`, in bytes. |
