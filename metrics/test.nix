@@ -21,6 +21,10 @@
       hub = { lib, ... }: {
         imports = [ common ];
         services.openssh.enable = true;
+        environment.etc."piabrota/metrics-tunnel.pub" = {
+          text = "# The test installs its generated public key here.";
+          mode = "0444";
+        };
         piabrota.metrics = {
           workstation.enable = true;
           name = "piabrota2";
@@ -124,8 +128,9 @@
     with subtest("Workstation data crosses a private SSH forward and is filtered before publication"):
         hub.wait_for_unit("sshd.service")
         edge.succeed("ssh-keygen -q -t ed25519 -N \"\" -f /tmp/workstation-key")
+        hub.succeed("test ! -L /etc/piabrota/metrics-tunnel.pub && test $(stat -c %a /etc/piabrota/metrics-tunnel.pub) = 444")
         public_key = edge.succeed("cat /tmp/workstation-key.pub").strip()
-        hub.succeed(f"install -d /etc/piabrota && printf '%s\n' '{public_key}' > /etc/piabrota/metrics-tunnel.pub")
+        hub.succeed(f"printf '%s\n' '{public_key}' > /tmp/metrics-tunnel.pub && install -m 0444 /tmp/metrics-tunnel.pub /etc/piabrota/metrics-tunnel.pub")
         host_key = hub.succeed("cat /etc/ssh/ssh_host_ed25519_key.pub").strip()
         edge.succeed(f"printf '%s\n' 'hub {host_key}' > /tmp/workstation-known-hosts")
         edge.succeed("METRICS_NAME=piabrota3 OUT_DIR=/tmp/workstation-web STATE_DIR=/tmp/workstation-state piabrota metrics-collect")
