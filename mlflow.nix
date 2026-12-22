@@ -34,6 +34,47 @@ let
   marolaSite = config.piabrota.marolaSite;
   windEnabled = marolaSite.enable && (marolaSite.package.windRefresh or false);
   windFile = "/var/lib/marola-wind/latest.json";
+  globalWaveEnabled = marolaSite.enable && (marolaSite.package.waveGlobalMlflow or false);
+  waveRoot = "/var/lib/marola-waves";
+  wavePrivate = "${waveRoot}/.sync-private";
+  waveToken = "/var/lib/marola-wave-secrets/github-token";
+  waveIngest = pkgs.writeShellApplication {
+    name = "marola-wave-ingest";
+    runtimeInputs = [ pkgs.gh pkgs.coreutils ];
+    text = ''
+      export GH_TOKEN
+      GH_TOKEN=$(cat "$CREDENTIALS_DIRECTORY/github-token")
+      repo=marola-dev/marola-site
+      completed=${wavePrivate}/ingested
+      mkdir -p "$completed"
+      runs=$(gh run list --repo "$repo" --workflow waves-global.yml --branch main \
+        --status success --limit 80 --json databaseId --jq 'reverse | .[].databaseId')
+      status=0
+      while IFS= read -r run; do
+        [[ "$run" =~ ^[0-9]+$ && ! -e "$completed/$run" ]] || continue
+        # Successful runs from before the 30-day feed used a different artifact name.
+        count=$(gh api "repos/$repo/actions/runs/$run/artifacts?name=marola-global-wave-30d" \
+          --jq '[.artifacts[] | select(.expired == false)] | length')
+        if [[ "$count" == 0 ]]; then
+          touch "$completed/$run"
+          continue
+        fi
+        candidate=$(mktemp -d "${wavePrivate}/download.XXXXXX")
+        trap 'rm -rf -- "$candidate"' EXIT
+        if gh run download "$run" --repo "$repo" --name marola-global-wave-30d --dir "$candidate" \
+          && ${marolaSite.package}/bin/marola-tools wave-sync-global "$candidate" \
+            http://127.0.0.1:5000 ${waveRoot} ${wavePrivate} marola-wave; then
+          touch "$completed/$run"
+        else
+          printf 'Failed to ingest forecast workflow run %s\n' "$run" >&2
+          status=1
+        fi
+        rm -rf -- "$candidate"
+        trap - EXIT
+      done <<< "$runs"
+      exit "$status"
+    '';
+  };
 in
 {
   options.piabrota.mlflow.enable = lib.mkEnableOption "MLflow experiment tracking";
@@ -143,35 +184,36 @@ in
       };
     }));
 
-    systemd.services.marola-wave-global = lib.mkIf
-      (config.piabrota.marolaSite.enable && (config.piabrota.marolaSite.package.waveGlobalMlflow or false))
-      {
-        description = "Archive the staged global Marola wave forecast in MLflow and publish it";
-        requires = [ "mlflow.service" ];
-        after = [ "mlflow.service" ];
-        unitConfig.ConditionPathExists = "/var/lib/marola-waves/.sync-private/global-inbox/latest.json";
-        serviceConfig = {
-          Type = "oneshot";
-          User = "marola";
-          Group = "marola";
-          UMask = "0022";
-          ExecStart = utils.escapeSystemdExecArgs [
-            "${config.piabrota.marolaSite.package}/bin/marola-tools"
-            "wave-sync-global"
-            "/var/lib/marola-waves/.sync-private/global-inbox"
-            "http://127.0.0.1:5000"
-            "/var/lib/marola-waves"
-            "/var/lib/marola-waves/.sync-private"
-            "marola-wave"
-          ];
-          TimeoutStartSec = "15min";
-          NoNewPrivileges = true;
-          PrivateTmp = true;
-          ProtectSystem = "strict";
-          ProtectHome = true;
-          ReadWritePaths = [ "/var/lib/marola-waves" ];
-        };
+    systemd.services.marola-wave-global = lib.mkIf globalWaveEnabled {
+      description = "Archive piabrota3 global Marola wave forecasts in MLflow and publish them";
+      requires = [ "mlflow.service" ];
+      after = [ "mlflow.service" "network-online.target" ];
+      wants = [ "network-online.target" ];
+      unitConfig.ConditionPathExists = waveToken;
+      serviceConfig = {
+        Type = "oneshot";
+        User = "marola";
+        Group = "marola";
+        UMask = "0022";
+        LoadCredential = "github-token:${waveToken}";
+        ExecStart = lib.getExe waveIngest;
+        TimeoutStartSec = "45min";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ReadWritePaths = [ waveRoot ];
       };
+    };
+
+    systemd.timers.marola-wave-global = lib.mkIf globalWaveEnabled {
+      description = "Check GitHub Actions for completed global Marola wave forecasts";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitInactiveSec = "10min";
+      };
+    };
 
     systemd.services.mlflow = {
       description = "MLflow experiment tracking";

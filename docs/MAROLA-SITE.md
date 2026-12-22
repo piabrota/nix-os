@@ -26,46 +26,36 @@ contract: read it before you change one.
 
 ## Global wave forecasts in MLflow
 
-After deploying the site pin that supplies `waveGlobalMlflow`, dispatch
-**Global Marola Wave forecast** on the site repository. It runs unattended
-on piabrota3. Download the successful run's `marola-global-wave` artifact
-into a fresh directory.
+The Marola site workflow runs global WAVEWATCH III on piabrota3 for the four
+daily CFSv2 cycles. It uploads the forecast as the
+`marola-global-wave-30d` GitHub Actions artifact. The `marola-wave-global`
+timer polls the site's main-branch runs every ten minutes on piabrota2.
+
+Provision a GitHub token with Actions read access to `marola-dev/marola-site`
+in `/var/lib/marola-wave-secrets/github-token`, owned by root with mode `0600`.
+Systemd delivers it through `LoadCredential`. The service waits for this file
+and the site package's `waveGlobalMlflow` capability. Each successful import
+records its workflow run ID in the private sync directory. Failed imports
+retry while the workflow artifact remains available.
+
+Check publication and service logs on piabrota2.
 
 ```sh
-gh run download "$run_id" -R marola-dev/marola-site --name marola-global-wave --dir ./marola-global-wave
-stage=$(ssh "$wave_host" mktemp -d /tmp/marola-wave.XXXXXX)
-scp -r ./marola-global-wave/. "$wave_host:$stage/"
-printf '%s\n' "$stage"
-```
-
-On piabrota2, set `stage` to the printed directory. Prepare the complete
-candidate before replacing the private inbox pointer.
-
-```sh
-root=/var/lib/marola-waves/.sync-private
-candidate=$(sudo mktemp -d "$root/global.XXXXXX")
-sudo cp -R "$stage/." "$candidate/"
-sudo chown -R marola:marola "$candidate"
-sudo ln -s "$candidate" "$candidate.link"
-sudo mv -Tf "$candidate.link" "$root/global-inbox"
-sudo systemctl start marola-wave-global.service
-sudo journalctl -u marola-wave-global.service -n 30 --no-pager
+journalctl -u marola-wave-global.service -n 30 --no-pager
 curl -fsS https://marola.dev/waves/global/latest.json
 ```
 
-MLflow is already bound to loopback on piabrota2. Open the tunnel from
-your workstation and visit `http://127.0.0.1:15000`.
+MLflow listens on loopback. To inspect the `marola-wave` experiment, tunnel
+to piabrota2 and visit `http://127.0.0.1:15000`.
 
 ```sh
 ssh -N -L 127.0.0.1:15000:127.0.0.1:5000 "$wave_host"
 ```
 
-In the `marola-wave` experiment find the finished run
-`<run_init>/ww3-gpu/global-0p25`. Its artifacts contain the grid index,
-every forecast step and 17 original NOAA GFS inputs under `forcing-input/`.
-The publisher records the run before changing the public forecast. Back up
-both the MLflow metadata database and `/var/lib/mlflow/artifacts` to retain
-the full history.
+The run named `<run_init>/ww3-gpu/global-1deg` stores the index, provenance
+and the full forecast. The public manifest moves after the MLflow run is
+finished. Back up both PostgreSQL metadata and `/var/lib/mlflow/artifacts`
+to keep the archive.
 
 ## DNS
 
