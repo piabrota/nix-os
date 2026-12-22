@@ -68,6 +68,16 @@
     "usage_pct": 64,
     "vram_used_bytes": 5390729216,
     "vram_total_bytes": 25757220864,
-    "temp_c": 48
+    "temp_c": 48,
+    "memory_activity_pct": 16,
+    "graphics_clock_mhz": 2715,
+    "memory_clock_mhz": 10251,
+    "power_w": 152.1,
+    "power_limit_w": 450,
+    "pstate": "P2",
+    "encoder_pct": 0,
+    "decoder_pct": 0,
+    "pcie_rx_mb_per_s": 119,
+    "pcie_tx_mb_per_s": 31
   }
 }

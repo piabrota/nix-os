@@ -56,11 +56,16 @@ printf '%s' '$body' > "$$out"
 
   test("the workstation pull publishes only allowlisted aggregate fields"):
     val dir = os.temp.dir(prefix = "pull-workstation")
-    val body = """{"v":1,"host":"piabrota3","ts":100,"top_mem":[{"user":"private"}],"cpu":{"total_pct":25,"secret":"private"},"gpu":{"vram_used_bytes":42,"secret":"private"}}"""
+    val body = """{"v":1,"host":"piabrota3","ts":100,"top_mem":[{"user":"private"}],"cpu":{"total_pct":25,"secret":"private"},"gpu":{"vram_used_bytes":42,"memory_activity_pct":16,"graphics_clock_mhz":2715,"memory_clock_mhz":10251,"power_w":152.1,"power_limit_w":450,"pstate":"P2","encoder_pct":0,"decoder_pct":0,"pcie_rx_mb_per_s":119,"pcie_tx_mb_per_s":31,"secret":"private"}}"""
     val result = TestKit.piabrota(Seq("metrics-pull"), Map("METRICS_PULL_URL" -> "http://localhost/p",
       "METRICS_PULL_NAME" -> "piabrota3", "METRICS_AGGREGATE" -> "1", "OUT_DIR" -> dir.toString),
       fakes = Some(fakes(body)))
     assertEquals(result.exitCode, 0)
     val published = os.read(dir / "piabrota3.json")
     assert(!published.contains("private"))
-    assertEquals(Json.parse(published).get("gpu")("vram_used_bytes"), Json.num(42L))
+    val gpu = Json.parse(published).get("gpu")
+    assertEquals(gpu("vram_used_bytes"), Json.num(42L))
+    assertEquals(gpu("power_w"), Json.num(152.1))
+    assertEquals(gpu("pstate"), Json.Str("P2"))
+    assertEquals(gpu("encoder_pct"), Json.num(0L))
+    assertEquals(gpu("pcie_rx_mb_per_s"), Json.num(119L))

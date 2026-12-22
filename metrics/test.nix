@@ -136,7 +136,11 @@
         edge.succeed("METRICS_NAME=piabrota3 OUT_DIR=/tmp/workstation-web STATE_DIR=/tmp/workstation-state piabrota metrics-collect")
         edge.succeed("""jq -e '.host == "piabrota3" and .vcpus > 0 and (.cpu.cores | length) > 0 and .mem.total > 0 and (has("top_mem") or has("units") | not)' /tmp/workstation-web/piabrota3.json""")
         payload = json.dumps({"v": 1, "host": "piabrota3", "cpu": {"cores": [30], "total_pct": 30, "secret": "alice"},
-                              "gpu": {"usage_pct": 55, "vram_used_bytes": 1024, "vram_total_bytes": 2048, "temp_c": 48},
+                              "gpu": {"usage_pct": 55, "vram_used_bytes": 1024, "vram_total_bytes": 2048, "temp_c": 48,
+                                      "memory_activity_pct": 16, "graphics_clock_mhz": 2715, "memory_clock_mhz": 10251,
+                                      "power_w": 152.1, "power_limit_w": 450, "pstate": "P2", "encoder_pct": 0,
+                                      "decoder_pct": 3, "pcie_rx_mb_per_s": 119, "pcie_tx_mb_per_s": 31,
+                                      "processes": [{"user": "alice"}]},
                               "system": {"os": "Ubuntu 26.04.1 LTS"}, "cpu_temp_c": 52, "top_mem": [{"user": "alice"}]})
         edge.succeed(f"""printf '%s' '{payload}' | jq -c '.ts = now' > /tmp/workstation-web/piabrota3.json""")
         edge.succeed("busybox httpd -p 127.0.0.1:19108 -h /tmp/workstation-web")
@@ -149,6 +153,12 @@
         client.wait_until_succeeds("curl -fsS http://hub/data/piabrota3.json | jq -e '.gpu.temp_c == 48 and .cpu_temp_c == 52 and .system.os == \"Ubuntu 26.04.1 LTS\" and (tostring | contains(\"alice\") | not)'")
         client.wait_until_succeeds("curl -fsS http://hub/data/all.json | jq -e '.hosts.piabrota3.data.gpu.usage_pct == 55'")
         client.wait_until_succeeds("curl -fsS http://hub/metrics | grep 'gpu_vram_used_bytes{host=\"piabrota3\"} 1024'")
+        client.succeed("""curl -fsS http://hub/data/piabrota3.json | jq -e '.gpu | .memory_activity_pct == 16 and
+          .graphics_clock_mhz == 2715 and .memory_clock_mhz == 10251 and .power_w == 152.1 and
+          .power_limit_w == 450 and .pstate == "P2" and .encoder_pct == 0 and .decoder_pct == 3 and
+          .pcie_rx_mb_per_s == 119 and .pcie_tx_mb_per_s == 31'""")
+        client.succeed("""curl -fsS http://hub/data/all.json | jq -e '.hosts.piabrota3.data.gpu.pstate == "P2"'""")
+        client.succeed("""curl -fsS http://hub/metrics | grep 'gpu_pcie_rx_mb_per_second{host="piabrota3"} 119'""")
         hub.succeed("systemctl is-active metrics-pull-piabrota3.timer")
 
     with subtest("The probe asks the hub's site, and the collector shows the answer"):
@@ -222,6 +232,8 @@
         assert code(client, "-H 'User-Agent:' http://hub/") == "200"  # no User-Agent
 
     with subtest("A page a browser gets is a visit; a bot, a script or a JSON poll is not"):
+        # Let the public rate-limit bucket drain after the preceding API and bot requests.
+        hub.sleep(4)
         hub.succeed("rm -f /run/metrics-state/piabrota2.visits && : > /var/log/nginx/visits.log")
         for _ in range(3):
             assert code(client, f"{BROWSER} http://hub/") == "200"
