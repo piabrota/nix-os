@@ -19,6 +19,45 @@ let
   '';
   state = "/var/lib/marola";
   boards = "/var/lib/marola-boards";
+  alertsDir = "/var/lib/marola-alerts";
+  alertsInput = pkgs.runCommand "marola-alerts-regions" { } ''
+    mkdir -p "$out/site/alerts"
+    cp ${cfg.package.alertRegions} "$out/site/alerts/regions.json"
+  '';
+  alertsRefresh = pkgs.writeShellApplication {
+    name = "marola-alerts-refresh";
+    runtimeInputs = [ pkgs.coreutils pkgs.jq ];
+    text = ''
+      live=${alertsDir}/alerts.json
+      bundled=${cfg.package}/share/marola/dist/alerts.json
+      candidate=$(mktemp "${alertsDir}/.alerts.XXXXXX")
+      trap 'rm -- "$candidate" 2>/dev/null || true' EXIT
+      bulletin_date() {
+        jq -er '.bulletin.date | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))' "$1"
+      }
+      publish() {
+        chmod 0644 "$candidate"
+        mv -T -- "$candidate" "$live"
+      }
+
+      current=$(bulletin_date "$live" 2>/dev/null || true)
+      bundled_date=$(bulletin_date "$bundled")
+      if [[ "$bundled_date" > "$current" ]]; then
+        cp "$bundled" "$candidate"
+        publish
+        current=$bundled_date
+      fi
+
+      today=$(TZ=America/Sao_Paulo date +%F)
+      if [[ "$current" == "$today" ]]; then exit 0; fi
+
+      cd ${alertsInput}
+      ${cfg.package}/bin/marola-tools alerts --date "$today" --out "$candidate"
+      if [[ "$(bulletin_date "$candidate")" == "$today" && "$today" > "$current" ]]; then
+        publish
+      fi
+    '';
+  };
   noaaWaves = "/var/lib/marola-noaa-wave";
   noaaWaveEnabled = cfg.package.noaaWaveRefresh or false;
   # The boards as a mirror of another site's (`piabrota marola-boards-mirror`, scala/scripts).
@@ -344,6 +383,34 @@ in
       };
     };
 
+    systemd.services.marola-alerts-refresh = {
+      description = "Refresh the CEMADEN bulletin for marola.dev";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.getExe alertsRefresh;
+        User = "marola";
+        Group = "marola";
+        StateDirectory = "marola-alerts";
+        StateDirectoryMode = "0755";
+        TimeoutStartSec = "5min";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+      };
+    };
+    systemd.timers.marola-alerts-refresh = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 03..17:00,30:00 America/Sao_Paulo";
+        OnActiveSec = "1min";
+        AccuracySec = "1s";
+        Persistent = true;
+      };
+    };
+
     systemd.services.marola-noaa-wave-refresh = mkIf noaaWaveEnabled {
       description = "Publish the seven-day NOAA GFS-Wave forecast";
       after = [ "network-online.target" ];
@@ -427,6 +494,16 @@ in
                 client_max_body_size 21m;
                 proxy_request_buffering off;
               '' + proxyHeaders;
+            };
+            "= /alerts.json" = {
+              root = alertsDir;
+              tryFiles = "$uri @marola-bundled-alerts";
+              extraConfig = "expires -1;";
+            };
+            "@marola-bundled-alerts" = {
+              proxyPass = upstream;
+              recommendedProxySettings = false;
+              extraConfig = proxyHeaders;
             };
             "^~ /waves/noaa/." = mkIf noaaWaveEnabled {
               return = "404";
