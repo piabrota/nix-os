@@ -63,8 +63,8 @@ jobs:
             --jq .content 2>/dev/null | base64 -d | sed -n 's/^ *rev = "\([0-9a-f]\{40\}\)";$/\1/p' || true)
           echo "marola-site main: $new; pinned on main: $pinned; on agents/marola-site-pin: ${open:-none}"
           # Only what the site builds and serves: nix/package.nix's source and the two scripts that
-          # assemble dist/. The same list is marola-site's dispatch-pin.yml paths.
-          ui='^(front|back|site|nix)/|^scripts/(site_build|front_build)\.sh$'
+          # assemble dist/. Also include the packaged wind refresh executable.
+          ui='^(front|back|site|nix)/|^scripts/(site_build|front_build)\.sh$|^scripts/wind_refresh\.py$'
           files=$(gh api "repos/marola-dev/marola-site/compare/$pinned...$new" --jq '.files[].filename' 2>/dev/null || true)
           total=$(printf '%s\n' "$files" | grep -c . || true)
           hits=$(printf '%s\n' "$files" | grep -cE "$ui" || true)
