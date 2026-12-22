@@ -35,6 +35,18 @@ let
   windEnabled = marolaSite.enable && (marolaSite.package.windRefresh or false);
   windFile = "/var/lib/marola-wind/latest.json";
   globalWaveEnabled = marolaSite.enable && (marolaSite.package.waveGlobalMlflow or false);
+  verification = pkgs.linkFarm "marola-verification" (lib.mapAttrsToList
+    (name: hash: {
+      inherit name;
+      path = pkgs.fetchurl {
+        url = "https://raw.githubusercontent.com/marola-dev/marola-ml/45198a8de91602d1a84c6c5a03122b81f8d4461e/notebooks/${name}";
+        inherit hash;
+      };
+    })
+    {
+      "score.py" = "sha256-Fz3kKXgLEtbSDXqCDHQIe6Wl7kGcuEQcqqKbFS+cPyc=";
+      "forecasts.py" = "sha256-d/QpbSh7WTrnSKgv1SX+5lD9RyOsv0L1zY3rcgQOrTI=";
+    });
   waveRoot = "/var/lib/marola-waves";
   wavePrivate = "${waveRoot}/.sync-private";
   waveToken = "/var/lib/marola-wave-secrets/github-token";
@@ -183,6 +195,32 @@ in
         extraConfig = "expires -1;";
       };
     }));
+
+    systemd.services.marola-verification = lib.mkIf globalWaveEnabled {
+      description = "Match NDBC reports to Marola wave and wind leads in MLflow";
+      after = [ "network-online.target" "mlflow.service" ];
+      wants = [ "network-online.target" "mlflow.service" ];
+      environment.PYTHONPATH = "${verification}";
+      serviceConfig = {
+        Type = "oneshot";
+        User = "marola";
+        ExecStart = "${pkgs.python3}/bin/python3 -B ${verification}/score.py";
+        TimeoutStartSec = "45min";
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        NoNewPrivileges = true;
+      };
+    };
+
+    systemd.timers.marola-verification = lib.mkIf globalWaveEnabled {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* *:15:00 UTC";
+        OnActiveSec = "1min";
+        Persistent = true;
+      };
+    };
 
     systemd.services.marola-wave-global = lib.mkIf globalWaveEnabled {
       description = "Archive piabrota3 global Marola wave forecasts in MLflow and publish them";
