@@ -201,11 +201,19 @@ fn closed_tile(p: Closed, lang: String) -> Element(msg) {
 /// A tile: the tags, the name, the blurb. The name's link covers the whole tile, as on
 /// closed-source; `tile_href` always has somewhere to go.
 fn tile(p: Project, lang: String) -> Element(msg) {
+  let featured = case p.name {
+    "ww3-gpu" | "mu" | "ondecomer" | "proof" -> [
+      attribute.data("featured", "true"),
+    ]
+    _ -> []
+  }
+
   html.li(
     [
       attribute.class("tile"),
       attribute.data("state", parts.state_class(p.state)),
       attribute.data("name", p.name),
+      ..featured
     ],
     [
       html.div([attribute.class("tile-top")], [
