@@ -2,17 +2,17 @@
 
 [English](METRICS.md)
 
-Uma página pequena, feita em casa, mostra as métricas das duas máquinas quase ao vivo. Fica em
+Uma página pequena, feita em casa, mostra as métricas das três máquinas quase ao vivo. Fica em
 https://metrics.piabrota.art, na piabrota2. O módulo é `metrics.nix`. Tudo vem desligado; cada host
 liga o que é seu. O formato do arquivo de dados está em [metrics/SCHEMA.md](../metrics/SCHEMA.md).
 
 ## O que mostra e o que não mostra
 
-A página é um `metrics/index.html` estático (menos de 20 KB, sem pedido externo, JavaScript puro).
-A cada 5 s ela lê `/data/piabrota.json` e `/data/piabrota2.json` e guarda as últimas 60 amostras só
+A página é um `metrics/index.html` estático (menos de 24 KiB, sem pedido externo, JavaScript puro).
+A cada 5 s ela lê os três arquivos JSON em `/data/` e guarda as últimas 60 amostras só
 na memória da aba.
 
-Mostra, por host:
+Os dois cartões dos VPS mostram:
 
 - CPU, memória usada (MemTotal menos MemAvailable) e disco de `/`.
 - Os 10 processos que mais usam memória (RSS) e os 10 que mais usam CPU.
@@ -343,3 +343,34 @@ menos, ou mude essa constante também.
   nix run .#piabrota -- metrics-preview healthy 8080   # abra http://127.0.0.1:8080/
   just metrics-preview healthy
   ```
+
+## Estação Ubuntu (piabrota3)
+
+O cartão da estação mostra uso agregado de CPU e por vCPU, memória, disco, carga, tempo ligado,
+total de processos e versão do Ubuntu. A temperatura do processador vem do hwmon. O `nvidia-smi`
+mede o uso, a VRAM usada e total e a temperatura da primeira GPU NVIDIA. Se um sensor estiver
+indisponível, sua leitura é omitida. O coletor e o VPS filtram a amostra antes da publicação.
+O arquivo público não contém nomes de processos, contas ou serviços.
+
+No Ubuntu, um timer de usuário coleta a cada 10 segundos. Um servidor HTTP em loopback fornece
+a amostra a um túnel SSH reverso iniciado pelo Ubuntu. Na piabrota2, o túnel escuta apenas em
+`127.0.0.1:19109`, de onde um timer busca o arquivo a cada 10 segundos. A conta SSH dedicada aceita
+autenticação por chave pública e permite apenas esse encaminhamento. Se a estação suspender ou
+perder a conexão, o painel marca a última amostra como offline após 30 segundos.
+
+1. No checkout desta revisão no Ubuntu, instale o coletor no perfil Nix do usuário com
+   `nix profile add .#piabrota`. O BusyBox deve oferecer o applet `httpd` em `/usr/bin/busybox`.
+2. A chave privada fica em `~/.ssh/piabrota3-metrics` no Ubuntu. Para configurar ou trocar a
+   chave, use `ssh-keygen -t ed25519 -N '' -f ~/.ssh/piabrota3-metrics`. Atualize
+   `keys/metrics-tunnel.pub` com a parte pública em um PR. No deploy, a configuração da
+   piabrota2 instala a chave pública em `/etc/piabrota/metrics-tunnel.pub`.
+3. Confira a chave de host de `hermes.piabrota.art` no console do VPS e adicione-a a
+   `~/.ssh/known_hosts`. O túnel exige a verificação da chave de host.
+4. Copie as unidades de `metrics/ubuntu/` para `~/.config/systemd/user/`, execute
+   `systemctl --user daemon-reload` e depois
+   `systemctl --user enable --now piabrota3-tunnel.service`. Para iniciar o monitoramento antes
+   do login, habilite o *linger* para a conta local com `loginctl enable-linger "$USER"`.
+
+Confira `/data/piabrota3.json`, `/data/all.json` e `/metrics` após o deploy da piabrota2 e a
+configuração do túnel. Rode o teste de integração com
+`nix build --no-link -L .#checks.x86_64-linux.metrics`.

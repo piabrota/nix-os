@@ -1,0 +1,11 @@
+[Unit]
+Description=Sample aggregate piabrota3 workstation metrics
+
+[Service]
+Type=oneshot
+Environment=METRICS_NAME=piabrota3
+Environment=OUT_DIR=%t/piabrota3-metrics
+Environment=STATE_DIR=%t/piabrota3-state
+ExecStart=%h/.nix-profile/bin/piabrota metrics-collect
+TimeoutStartSec=8s
+NoNewPrivileges=yes

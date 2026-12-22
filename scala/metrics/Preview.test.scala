@@ -53,3 +53,14 @@ printf '%s' '$body' > "$$out"
     val r = TestKit.piabrota(Seq("metrics-pull"), Map("METRICS_PULL_URL" -> "x", "METRICS_PULL_NAME" -> "A"))
     assertEquals(r.exitCode, 2)
     assertEquals(r.err.text().trim, "pull: bad METRICS_PULL_NAME")
+
+  test("the workstation pull publishes only allowlisted aggregate fields"):
+    val dir = os.temp.dir(prefix = "pull-workstation")
+    val body = """{"v":1,"host":"piabrota3","ts":100,"top_mem":[{"user":"private"}],"cpu":{"total_pct":25,"secret":"private"},"gpu":{"vram_used_bytes":42,"secret":"private"}}"""
+    val result = TestKit.piabrota(Seq("metrics-pull"), Map("METRICS_PULL_URL" -> "http://localhost/p",
+      "METRICS_PULL_NAME" -> "piabrota3", "METRICS_AGGREGATE" -> "1", "OUT_DIR" -> dir.toString),
+      fakes = Some(fakes(body)))
+    assertEquals(result.exitCode, 0)
+    val published = os.read(dir / "piabrota3.json")
+    assert(!published.contains("private"))
+    assertEquals(Json.parse(published).get("gpu")("vram_used_bytes"), Json.num(42L))

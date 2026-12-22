@@ -20,7 +20,9 @@
     {
       hub = { lib, ... }: {
         imports = [ common ];
+        services.openssh.enable = true;
         piabrota.metrics = {
+          workstation.enable = true;
           name = "piabrota2";
           label = "piabrota2 (KVM 4)";
           collector = {
@@ -60,6 +62,7 @@
 
       edge = { lib, nodes, ... }: {
         imports = [ common ../site.nix ];
+        environment.systemPackages = [ pkgs.busybox pkgs.openssh (pkgs.callPackage ../scala { }) ];
         piabrota.metrics = {
           name = "piabrota";
           label = "piabrota (KVM 1)";
@@ -117,6 +120,31 @@
             assert node.succeed(f"stat -c %a /run/metrics-web/{name}.json").strip() == "644"
             node.succeed("systemctl is-active metrics-collect.timer")
             node.fail("systemctl is-failed metrics-collect.service")
+
+    with subtest("Workstation data crosses a private SSH forward and is filtered before publication"):
+        hub.wait_for_unit("sshd.service")
+        edge.succeed("ssh-keygen -q -t ed25519 -N \"\" -f /tmp/workstation-key")
+        public_key = edge.succeed("cat /tmp/workstation-key.pub").strip()
+        hub.succeed(f"install -d /etc/piabrota && printf '%s\n' '{public_key}' > /etc/piabrota/metrics-tunnel.pub")
+        host_key = hub.succeed("cat /etc/ssh/ssh_host_ed25519_key.pub").strip()
+        edge.succeed(f"printf '%s\n' 'hub {host_key}' > /tmp/workstation-known-hosts")
+        edge.succeed("METRICS_NAME=piabrota3 OUT_DIR=/tmp/workstation-web STATE_DIR=/tmp/workstation-state piabrota metrics-collect")
+        edge.succeed("""jq -e '.host == "piabrota3" and .vcpus > 0 and (.cpu.cores | length) > 0 and .mem.total > 0 and (has("top_mem") or has("units") | not)' /tmp/workstation-web/piabrota3.json""")
+        payload = json.dumps({"v": 1, "host": "piabrota3", "cpu": {"cores": [30], "total_pct": 30, "secret": "alice"},
+                              "gpu": {"usage_pct": 55, "vram_used_bytes": 1024, "vram_total_bytes": 2048, "temp_c": 48},
+                              "system": {"os": "Ubuntu 26.04.1 LTS"}, "cpu_temp_c": 52, "top_mem": [{"user": "alice"}]})
+        edge.succeed(f"""printf '%s' '{payload}' | jq -c '.ts = now' > /tmp/workstation-web/piabrota3.json""")
+        edge.succeed("busybox httpd -p 127.0.0.1:19108 -h /tmp/workstation-web")
+        ssh = "ssh -F /dev/null -i /tmp/workstation-key -o UserKnownHostsFile=/tmp/workstation-known-hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
+        edge.fail(f"{ssh} metrics-tunnel@hub id")
+        edge.fail(f"{ssh} -o ExitOnForwardFailure=yes -fNT -R 127.0.0.1:19110:127.0.0.1:19108 metrics-tunnel@hub")
+        edge.succeed(f"{ssh} -o ExitOnForwardFailure=yes -fNT -R 127.0.0.1:19109:127.0.0.1:19108 metrics-tunnel@hub")
+        hub.succeed("curl -fsS --max-time 3 http://127.0.0.1:19109/piabrota3.json | jq -e '.host == \"piabrota3\"'")
+        client.fail("curl -fsS --max-time 2 http://hub:19109/piabrota3.json")
+        client.wait_until_succeeds("curl -fsS http://hub/data/piabrota3.json | jq -e '.gpu.temp_c == 48 and .cpu_temp_c == 52 and .system.os == \"Ubuntu 26.04.1 LTS\" and (tostring | contains(\"alice\") | not)'")
+        client.wait_until_succeeds("curl -fsS http://hub/data/all.json | jq -e '.hosts.piabrota3.data.gpu.usage_pct == 55'")
+        client.wait_until_succeeds("curl -fsS http://hub/metrics | grep 'gpu_vram_used_bytes{host=\"piabrota3\"} 1024'")
+        hub.succeed("systemctl is-active metrics-pull-piabrota3.timer")
 
     with subtest("The probe asks the hub's site, and the collector shows the answer"):
         hub.wait_until_succeeds("jq -e '.domains.list[] | select(.name == \"hub\") | .up and .code == 200' /run/metrics-web/piabrota2.json", timeout=60)
@@ -229,10 +257,10 @@
         hub.fail("systemctl is-failed metrics-pull.service")
 
     with subtest("The edge serves its file to the hub's address only"):
-        assert code(client, "http://edge/_metrics/piabrota.json") == "403"
-        assert code(hub, "http://edge/_metrics/piabrota.json") == "200"
-        assert code(edge, "http://edge/_metrics/piabrota.json") == "403"
-        assert code(client, "http://edge/_metrics/piabrota2.json") == "404"
+        assert code(client, "-4 http://edge/_metrics/piabrota.json") == "403"
+        assert code(hub, "-4 http://edge/_metrics/piabrota.json") == "200"
+        assert code(edge, "-4 http://edge/_metrics/piabrota.json") == "403"
+        assert code(client, "-4 http://edge/_metrics/piabrota2.json") == "404"
 
     with subtest("The site's other paths are the same"):
         assert client.succeed("curl -s http://edge/").strip() == "the-site-home"

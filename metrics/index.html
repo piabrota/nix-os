@@ -17,14 +17,20 @@
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);background-image:radial-gradient(600px 300px at 0 0,rgba(188,35,24,.18),transparent)}
 a{color:var(--accent-text)}
 :focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
-main{max-width:1040px;margin:0 auto;padding:0 20px 40px}
+main{max-width:1500px;margin:0 auto;padding:0 20px 40px}
 header{padding:28px 0 20px}
 .eyebrow{font:12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text)}
 h1{font:400 clamp(30px,6vw,44px)/1.1 var(--display);margin:6px 0 4px}
 h1 span{color:var(--muted)}
 .lede{color:var(--muted);margin:0;max-width:60ch}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media (min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.host-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.host-links a{padding:3px 8px;border:1px solid var(--border);border-radius:4px;color:var(--text);font:12px var(--mono);text-decoration:none}
+.host-links a:hover{border-color:var(--accent-text)}
+@media (min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1180px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.host-tag{color:var(--muted);font:12px var(--mono);margin:5px 0 0}
+.cores{flex-wrap:wrap}
 .card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--none);border-radius:12px;padding:16px;min-width:0}
 .card.live{border-left-color:var(--ok)}
 .card.offline{border-left-color:var(--none);border-left-style:dashed}
@@ -39,7 +45,7 @@ h2{font:400 22px/1.2 var(--display);margin:0}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 12px;margin:14px 0}
 .facts div{min-width:0}
 .facts dt{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.facts dd{margin:0;font:15px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.facts dd{margin:0;font:15px var(--mono);overflow-wrap:anywhere}
 dl{margin:0}
 .top dd{font-size:18px}dd.up{color:var(--ok)}dd.down{color:var(--bad)}
 .doms{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}
@@ -79,7 +85,8 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 <header>
 <div class="eyebrow">piabrota / metrics</div>
 <h1>Processes, memory, <span>vCPU</span></h1>
-<p class="lede">One card for each NixOS host. The numbers come from /proc, every 10 seconds; each site is asked for an answer every minute. A host is offline when its data is older than 30 seconds.</p>
+<p class="lede">Host metrics update every 10 seconds. A host goes offline after 30 seconds without a fresh sample.</p>
+<nav class="host-links" aria-label="Jump to host" id="host-links"></nav>
 </header>
 <noscript><p class="none">This page needs JavaScript to draw the numbers.</p></noscript>
 <div class="grid" id="grid"></div>
@@ -87,7 +94,7 @@ footer{margin-top:24px;color:var(--muted);font-size:13px}
 </main>
 <script>
 "use strict";
-var HOSTS = ["piabrota", "piabrota2"], POLL_MS = 5000, STALE_S = 30, KEEP = 60;
+var HOSTS = ["piabrota", "piabrota2", "piabrota3"], POLL_MS = 5000, STALE_S = 30, KEEP = 60;
 var $ = function (id) { return document.getElementById(id); };
 var state = {};
 
@@ -134,29 +141,44 @@ function fact(label) {
   return { root: d, dd: dd };
 }
 function build(host) {
-  var card = el("section", "card offline"), head = el("div", "head"), h = el("h2", "", host), pill = el("span", "pill", "offline");
-  head.appendChild(h); head.appendChild(pill); card.appendChild(head);
+  var card = el("section", "card offline"), head = el("div", "head"), pill = el("span", "pill", "offline");
+  var workstation = host === "piabrota3";
+  var identity = el("div"), tag = el("p", "host-tag",
+    workstation ? "Ubuntu workstation" : host === "piabrota" ? "KVM 1 · NixOS" : "KVM 4 · NixOS");
+  identity.appendChild(el("h2", "", host)); identity.appendChild(tag);
+  head.appendChild(identity); head.appendChild(pill); card.appendChild(head);
   var age = el("p", "age", "no data yet"); card.appendChild(age);
   var body = el("div", "body"); card.appendChild(body);
   var top = el("dl", "facts top"), t = { dom: fact("Domains up"), vis: fact("Visits 24 h"), ppl: fact("Visitors 24 h"), commits: fact("Commits"), deploys: fact("Deploys"), apps: fact("Apps installed"), nixos: fact("NixOS") };
   for (var j in t) top.appendChild(t[j].root);
-  var doms = el("ul", "doms"); body.appendChild(top); body.appendChild(doms);
+  var doms = el("ul", "doms"); if (!workstation) { body.appendChild(top); body.appendChild(doms); }
   var facts = el("dl", "facts"), f = { vcpus: fact("vCPUs"), up: fact("Uptime"), load: fact("Load 1 / 5 / 15"), procs: fact("Processes"), svcs: fact("Services up"),
     threads: fact("Threads"), run: fact("Running / blocked"), forks: fact("Forks / s"), ctxt: fact("Ctx switches / s"), fds: fact("Open files"), disk: fact("Disk /") };
-  for (var k in f) facts.appendChild(f[k].root);
+  var hardware = { cpu: fact("CPU package"), gpu: fact("GPU usage"), vram: fact("VRAM used"), temp: fact("GPU temperature") };
+  var keys = workstation ? ["vcpus", "up", "load", "procs", "disk"] : Object.keys(f);
+  keys.forEach(function (k) { facts.appendChild(f[k].root); });
   body.appendChild(facts);
   var cpu = meter("CPU"), mem = meter("Memory"), cores = el("div", "cores"), swap = el("p", "note");
   body.appendChild(cpu.root); body.appendChild(cores); body.appendChild(mem.root); body.appendChild(swap);
-  body.appendChild(el("h3", "", "Network, disk I/O, pressure"));
+  if (workstation) {
+    body.appendChild(el("h3", "", "Hardware sensors"));
+    var sensors = el("dl", "facts");
+    Object.keys(hardware).forEach(function (k) { sensors.appendChild(hardware[k].root); });
+    body.appendChild(sensors);
+  }
   var io = el("dl", "facts"), g = { rx: fact("Net in"), tx: fact("Net out"), rd: fact("Disk read"), wr: fact("Disk write"),
     tcp: fact("TCP / TIME-WAIT"), udp: fact("UDP sockets"), pcpu: fact("CPU pressure"), pmem: fact("Mem pressure"), pio: fact("IO pressure") };
   for (var q in g) io.appendChild(g[q].root);
-  body.appendChild(io);
-  body.appendChild(el("h3", "", "What this generation runs")); var inv = el("dl", "facts"); body.appendChild(inv);
-  body.appendChild(el("h3", "", "Top by memory")); var tm = el("div"); body.appendChild(tm);
-  body.appendChild(el("h3", "", "Top by CPU")); var tc = el("div"); body.appendChild(tc);
-  body.appendChild(el("h3", "", "Units against their limit")); var tu = el("div"); body.appendChild(tu);
-  return { card: card, h: h, pill: pill, age: age, t: t, doms: doms, f: f, g: g, cpu: cpu, mem: mem, cores: cores, swap: swap, inv: inv, tm: tm, tc: tc, tu: tu,
+  var inv = el("dl", "facts"), tm = el("div"), tc = el("div"), tu = el("div");
+  if (!workstation) {
+    body.appendChild(el("h3", "", "Network, disk I/O, pressure"));
+    body.appendChild(io);
+    body.appendChild(el("h3", "", "What this generation runs")); body.appendChild(inv);
+    body.appendChild(el("h3", "", "Top by memory")); body.appendChild(tm);
+    body.appendChild(el("h3", "", "Top by CPU")); body.appendChild(tc);
+    body.appendChild(el("h3", "", "Units against their limit")); body.appendChild(tu);
+  }
+  return { card: card, tag: tag, workstation: workstation, hardware: hardware, pill: pill, age: age, t: t, doms: doms, f: f, g: g, cpu: cpu, mem: mem, cores: cores, swap: swap, inv: inv, tm: tm, tc: tc, tu: tu,
            hist: { cpu: [], mem: [] }, data: null, offset: 0, lastTs: null, error: "no data yet" };
 }
 
@@ -232,7 +254,15 @@ function sites(v, d) {
 }
 function draw(v) {
   var d = obj(v.data), mem = obj(d.mem), cpu = obj(d.cpu), disk = obj(d.disk), load = arr(d.load);
-  v.h.textContent = str(d.label) || str(d.host) || v.name;
+  if (v.workstation) {
+    var gpu = obj(d.gpu), os = str(obj(d.system).os);
+    var degrees = function (x) { return num(x) === null ? "–" : x.toFixed(0) + " °C"; };
+    v.tag.textContent = (os || "Ubuntu") + " · workstation";
+    put(v.hardware.cpu, degrees(d.cpu_temp_c));
+    put(v.hardware.gpu, pct(gpu.usage_pct));
+    put(v.hardware.vram, bytes(gpu.vram_used_bytes) + " / " + bytes(gpu.vram_total_bytes));
+    put(v.hardware.temp, degrees(gpu.temp_c));
+  }
   var n0 = function (x, dg) { x = num(x); return x === null ? "–" : x.toFixed(dg || 0); };
   sites(v, d);
   put(v.f.vcpus, n0(d.vcpus));
@@ -258,6 +288,7 @@ function draw(v) {
   v.swap.textContent = (st ? "Swap " + bytes(mem.swap_used) + " of " + bytes(st) + "." : "No swap.") +
     (num(md.cached) !== null ? " Cache " + bytes(md.cached) + ", buffers " + bytes(md.buffers) + ", shmem " + bytes(md.shmem) + ", dirty " + bytes(md.dirty) + "." : "");
 
+  if (v.workstation) return;
   var tk = obj(d.tasks), net = obj(d.net), dio = obj(d.disk_io), so = obj(d.sockets), ps = obj(d.pressure);
   var rate = function (x) { return num(x) === null ? "–" : bytes(x) + "/s"; };
   var psi = function (p) { p = obj(p); return num(p.some) === null ? "–" : pct(p.some, 1) + (num(p.full) !== null ? " / " + pct(p.full, 1) : ""); };
@@ -319,7 +350,9 @@ function poll(host) {
 }
 
 HOSTS.forEach(function (h) {
-  var v = build(h); v.name = h; state[h] = v; $("grid").appendChild(v.card); status(v); poll(h);
+  var v = build(h); v.name = h; state[h] = v; v.card.id = h;
+  var link = el("a", "", h); link.href = "#" + h; $("host-links").appendChild(link);
+  $("grid").appendChild(v.card); status(v); poll(h);
 });
 setInterval(function () { HOSTS.forEach(poll); }, POLL_MS);
 setInterval(function () { HOSTS.forEach(function (h) { status(state[h]); }); }, 1000);

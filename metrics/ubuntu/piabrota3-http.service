@@ -1,0 +1,9 @@
+[Unit]
+Description=Serve the piabrota3 snapshot on workstation loopback
+Wants=piabrota3-collect.timer
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p %t/piabrota3-metrics
+ExecStart=/usr/bin/busybox httpd -f -p 127.0.0.1:19108 -h %t/piabrota3-metrics
+Restart=on-failure
+NoNewPrivileges=yes

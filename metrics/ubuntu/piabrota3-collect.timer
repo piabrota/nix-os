@@ -1,0 +1,10 @@
+[Unit]
+Description=Sample piabrota3 every ten seconds
+
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

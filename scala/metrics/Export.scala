@@ -153,6 +153,14 @@ object Export:
         (system(Key.Nixos) match
           case Str(v) => gauge("nixos_info", "The NixOS version, as a label", by(Label.Version, v), Json.num(1L))
           case _      => None) ++
+        gauge("cpu_temperature_celsius", "CPU package temperature", h, d("cpu_temp_c")) ++
+        gauge("gpu_temperature_celsius", "GPU temperature", h, d("gpu")("temp_c")) ++
+        gauge("gpu_usage_percent", "GPU usage", h, d("gpu")("usage_pct")) ++
+        gauge("gpu_vram_used_bytes", "GPU memory in use", h, d("gpu")("vram_used_bytes")) ++
+        gauge("gpu_vram_total_bytes", "Total GPU memory", h, d("gpu")("vram_total_bytes")) ++
+        (system("os") match
+          case Str(v) => gauge("os_info", "Operating system version", by(Label.Version, v), Json.num(1L))
+          case _      => None) ++
         List(Key.Total, Key.Up).flatMap(s => gauge("sites", "Sites of the host: total and up", by(Label.State, s), domains(s))) ++
         gauge("probe_timestamp_seconds", "Unix time of the last probe", h, domains(Key.Ts)) ++
         arr(domains, Key.Sites).collect { case s: Obj => s }.flatMap { s =>
