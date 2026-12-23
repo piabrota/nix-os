@@ -469,14 +469,18 @@ fn benchmark(l: String) -> Element(msg) {
       [],
       list.map(
         [
-          #("Global · compute", "global-heavy", "batch-performance.ipynb"),
           #(
-            "Global · total wall",
+            t(l, "benchmark.trials"),
+            "global-heavy",
+            "batch-performance.ipynb",
+          ),
+          #(
+            t(l, "benchmark.wall"),
             "global-heavy-times",
             "batch-performance.ipynb",
           ),
           #(
-            "Global · compute only",
+            t(l, "benchmark.compute"),
             "global-heavy-compute",
             "batch-performance.ipynb",
           ),
@@ -570,7 +574,7 @@ fn python(l: String) -> Element(msg) {
     p(t(l, "python.intro")),
     p(t(l, "python.install")),
     html.pre([], [
-      html.code([], [html.text("python -m pip install ww3-gpu==1.0.0")]),
+      html.code([], [html.text("python -m pip install ww3-gpu==1.0.1")]),
     ]),
     html.pre([], [
       html.code([], [
