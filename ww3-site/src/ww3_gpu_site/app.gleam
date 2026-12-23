@@ -471,8 +471,13 @@ fn benchmark(l: String) -> Element(msg) {
         [
           #("Global · compute", "global-heavy", "batch-performance.ipynb"),
           #(
-            "Global · wall and compute",
+            "Global · total wall",
             "global-heavy-times",
+            "batch-performance.ipynb",
+          ),
+          #(
+            "Global · compute only",
+            "global-heavy-compute",
             "batch-performance.ipynb",
           ),
           #("CPU · 12 h", "cpu-batches", "batch-performance.ipynb"),
