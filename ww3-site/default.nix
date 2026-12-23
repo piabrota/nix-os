@@ -7,15 +7,15 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc, python3Packages }:
 let
-  rev = "cb725bb8fc9ac4947e9a3020a69245c47dc8c182";
+  rev = "64ca7ec99d324405336bbe63235c00fe662c0e05";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1526;
+  commits = 1529;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-M/T99U1lnjElEja8ba56qzMaLddz5tAp27I9sVx5EDA=";
+    hash = "sha256-XFxFsVAdYILBUIw7ULTSr5KjdlNCLEedo5sLshD2b0s=";
   };
   mergeSample = fetchurl {
     url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/e529111dc3f4c76d82ed23ba9b4e0937231ead10/site/data/merged-prs-2026-12-16.tsv";
@@ -86,12 +86,20 @@ stdenvNoCC.mkDerivation {
     gleam run -m ww3_gpu_site/prerender_lineage_zh_cn --no-print-progress > $out_dir/zh-CN/lineage/index.html
     gleam run -m ww3_gpu_site/prerender_lineage_ja_jp --no-print-progress > $out_dir/ja-JP/lineage/index.html
     cp -R static/. $out_dir/
+    # Sphinx copies local images to _images. GitHub blob pages serve HTML.
+    mkdir -p python-docs/charts
+    cp "$tree/docs/media"/global-heavy*.png python-docs/charts/
     sed -e '1s/.*/# User guide/' \
+      -e 's|(\.\./docs/media/global-heavy|(charts/global-heavy|g' \
       -e 's|(examples/|(https://github.com/h0ffmann/ww3-gpu/blob/'"${rev}"'/python/examples/|g' \
       -e 's|(\.\./|(https://github.com/h0ffmann/ww3-gpu/blob/'"${rev}"'/|g' \
       "$tree/python/README.md" > "$TMPDIR/python-guide.md"
     pandoc --from=gfm --to=rst --output=python-docs/guide.rst "$TMPDIR/python-guide.md"
     sphinx-build -W -b html -d "$TMPDIR/python-doctrees" python-docs "$out_dir/python"
+    for chart in global-heavy global-heavy-times global-heavy-compute; do
+      cmp "$tree/docs/media/$chart.png" "$out_dir/python/_images/$chart.png"
+      grep -Fq "src=\"_images/$chart.png\"" "$out_dir/python/guide.html"
+    done
     # ww3-gpu's llms.txt (https://llmstxt.org), byte for byte, at /llms.txt; a pin before the
     # commit that added it has none.
     if [ -f $tree/llms.txt ]; then cp $tree/llms.txt $out_dir/llms.txt; fi
