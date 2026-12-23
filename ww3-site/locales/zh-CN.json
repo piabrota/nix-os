@@ -35,7 +35,7 @@
   "side.links": "链接",
   "side.on_this_page": "本页内容",
   "benchmark.title": "预报耗时",
-  "benchmark.measurement": "CPU 测试采用 12 小时区域预报。RTX 4090 批次测试和租金估算采用全球原生 0.25° 网格。24 小时和 7 天对比图采用较小的区域网格。",
+  "benchmark.measurement": "Global 0.25° · 50 × 36 spectrum · n = 3. MetOcean 7.14 OpenMP (32 threads): 1,845.114 s compute median. Kokkos Hybrid (RTX 4090): 98.772 s. Compute speedup: 18.68×. All six native outputs match byte for byte. Cooling is excluded from compute time and included in wall time.",
   "benchmark.alt": "实测运行时间与资源使用量",
   "benchmark.details": "打开笔记本",
   "benchmark.agreement": "30天测试采用较小的网格和100个不同历史时段的 NOAA 风场，衡量运行时间，不评估预报技巧。",

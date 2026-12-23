@@ -35,7 +35,7 @@
   "side.links": "リンク",
   "side.on_this_page": "このページ",
   "benchmark.title": "予報の所要時間",
-  "benchmark.measurement": "CPUは12時間の領域計算です。RTX 4090のバッチ試験と料金試算には全球0.25°格子を使用し、24時間と7日間の比較には小さな領域格子を使います。",
+  "benchmark.measurement": "Global 0.25° · 50 × 36 spectrum · n = 3. MetOcean 7.14 OpenMP (32 threads): 1,845.114 s compute median. Kokkos Hybrid (RTX 4090): 98.772 s. Compute speedup: 18.68×. All six native outputs match byte for byte. Cooling is excluded from compute time and included in wall time.",
   "benchmark.alt": "実行時間と資源使用量",
   "benchmark.details": "ノートブックを開く",
   "benchmark.agreement": "30日間の計算には小さい格子と NOAA の過去の風データ100期間を使います。予報精度の評価ではありません。",

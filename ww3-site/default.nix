@@ -7,15 +7,15 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc, python3Packages }:
 let
-  rev = "1c14a15c474dd3f906fc4e967167b0194af10e63";
+  rev = "a1c74cf74e56e7c18bd428b011228edfd24b1aed";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1519;
+  commits = 1521;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-sFqytj0ejDXPPgKB2D7YEvmh2waCk2/ndzucpzE7Zcw=";
+    hash = "sha256-WsYh8zGtmS9o1Z9h2V1ebzg/7F4HPHYLYlAZvwrscws=";
   };
   mergeSample = fetchurl {
     url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/e529111dc3f4c76d82ed23ba9b4e0937231ead10/site/data/merged-prs-2026-12-16.tsv";
@@ -98,7 +98,7 @@ stdenvNoCC.mkDerivation {
     if [ -f "$tree/site/data/full-model-timing.tsv" ]; then
       mkdir -p "$out_dir/bench"
       cp "$tree/docs/media/full-model-timing.png" "$out_dir/bench/"
-      cp "$tree/docs/media"/{gfs-metocean714-*,atlantic-hindcast-*,cpu-batches,marola-batches,rtx4090-monthly}.png "$out_dir/bench/"
+      cp "$tree/docs/media"/{gfs-metocean714-*,atlantic-hindcast-*,cpu-batches,marola-batches,rtx4090-monthly,global-heavy,global-heavy-times}.png "$out_dir/bench/"
     fi
     # The Archify figures the page shows, the PNGs committed in ww3-gpu, byte for byte.
     mkdir -p $out_dir/archify

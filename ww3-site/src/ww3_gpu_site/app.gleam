@@ -469,6 +469,12 @@ fn benchmark(l: String) -> Element(msg) {
       [],
       list.map(
         [
+          #("Global · compute", "global-heavy", "batch-performance.ipynb"),
+          #(
+            "Global · wall and compute",
+            "global-heavy-times",
+            "batch-performance.ipynb",
+          ),
           #("CPU · 12 h", "cpu-batches", "batch-performance.ipynb"),
           #("RTX 4090 · 0.25°", "marola-batches", "batch-performance.ipynb"),
           #(

@@ -35,7 +35,7 @@
   "side.links": "links",
   "side.on_this_page": "nesta página",
   "benchmark.title": "Tempo por previsão",
-  "benchmark.measurement": "A comparação de CPU usa um caso regional de 12 horas. Os testes de lotes na RTX 4090 e a estimativa de aluguel usam a grade global nativa de 0,25°. Os gráficos de 24 horas e sete dias usam uma grade regional menor.",
+  "benchmark.measurement": "Global 0.25° · 50 × 36 spectrum · n = 3. MetOcean 7.14 OpenMP (32 threads): 1,845.114 s compute median. Kokkos Hybrid (RTX 4090): 98.772 s. Compute speedup: 18.68×. All six native outputs match byte for byte. Cooling is excluded from compute time and included in wall time.",
   "benchmark.alt": "Tempo de execução e uso de recursos",
   "benchmark.details": "Abrir notebook",
   "benchmark.agreement": "O caso de 30 dias usa uma grade menor e 100 períodos históricos distintos de vento da NOAA. Mede o tempo de execução, sem avaliar a qualidade da previsão.",

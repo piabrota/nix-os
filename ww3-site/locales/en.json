@@ -35,7 +35,7 @@
   "side.links": "links",
   "side.on_this_page": "on this page",
   "benchmark.title": "Forecast wall times",
-  "benchmark.measurement": "The CPU comparison uses a regional 12-hour case. The RTX 4090 batch tests and rental estimate use the native global 0.25° grid. The 24-hour and seven-day comparison charts use a smaller regional grid.",
+  "benchmark.measurement": "Global 0.25° · 50 × 36 spectrum · n = 3. MetOcean 7.14 OpenMP (32 threads): 1,845.114 s compute median. Kokkos Hybrid (RTX 4090): 98.772 s. Compute speedup: 18.68×. All six native outputs match byte for byte. Cooling is excluded from compute time and included in wall time.",
   "benchmark.alt": "Measured runtime and resource use",
   "benchmark.details": "Open notebook",
   "benchmark.agreement": "The 30-day workload uses a smaller grid and 100 separate historical NOAA wind windows. It measures runtime, not forecast skill.",
