@@ -65,7 +65,10 @@ pub fn python_documentation_is_indexed_test() {
     let #(code, _, _) = language
     let page = prerender.render(code)
     assert string.contains(page, "href=\"#python\"")
-    assert string.contains(page, "from ww3_gpu import run")
+    assert string.contains(page, "runner.run_ocean_wave_forecast(")
+    assert string.contains(page, "runtime=Kokkos.Hybrid")
+    assert string.contains(page, "bench/cpu-batches.png")
+    assert string.contains(page, "bench/marola-batches.png")
     assert string.contains(page, "href=\"/python/\"")
     assert app.t(code, "python.title") != "python.title"
   })
