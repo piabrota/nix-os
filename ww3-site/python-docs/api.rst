@@ -3,9 +3,14 @@ API reference
 
 .. py:module:: ww3_gpu
 
-The public classes and functions below are importable from ``ww3_gpu``.
-Signatures and behavior were checked against the `v0.3.1 source (v)
-<https://github.com/h0ffmann/ww3-gpu/tree/v0.3.1/python>`_.
+The ``Kokkos`` selectors in 1.0.0 map to ``ModelRuntime`` values.
+Use ``Kokkos.OpenMP`` for CPU execution or ``Kokkos.Hybrid`` for a
+Fortran driver with CUDA kernels. ``Kokkos.GPU`` uses standalone CUDA
+and requires a prepared custom case and an explicit output directory.
+Omit the Kokkos preset for standalone CUDA.
+
+See the `current Python source <https://github.com/h0ffmann/ww3-gpu/tree/v1.0.0/python>`_
+for all selectors. The compatibility API below documents the 0.3.1 subset.
 
 WaveRunner
 ----------

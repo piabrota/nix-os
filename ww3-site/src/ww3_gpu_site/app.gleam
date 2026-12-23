@@ -352,7 +352,7 @@ fn route(
 }
 
 fn research(l: String) -> Element(msg) {
-  let report = study <> "docs/log/2026-12-17-forecast-runtime-study.md"
+  let report = blob <> "docs/WW3_FULL_MODEL_TIMING_202612.md"
   section("research", t(l, "research.title"), [
     p(t(l, "research.lede")),
     p(t(l, "research.method")),
@@ -385,16 +385,11 @@ fn research(l: String) -> Element(msg) {
       [t(l, "story.case"), t(l, "story.day"), t(l, "story.week")],
       [
         a(
-          study
-            <> "notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb",
-          "24 h · NOAA → Kokkos CUDA · 11.72×",
+          blob <> "notebooks/profiling/cpu-batches.tsv",
+          "12 h · CPU · 32 threads",
         ),
-        a(
-          study
-            <> "notebooks/executed/local-seven-day/7d-workstation-executed.ipynb",
-          "168 h · MetOcean → Kokkos CUDA · 8.77×",
-        ),
-        a(study <> "notebooks/speedups.ipynb", t(l, "story.pins")),
+        a(blob <> "notebooks/profiling/marola-rtx4090.tsv", "0.25° · RTX 4090"),
+        a(blob <> "notebooks/batch-performance.ipynb", t(l, "story.pins")),
       ],
     ),
     html.details([attribute.class("explain")], [
@@ -474,19 +469,38 @@ fn benchmark(l: String) -> Element(msg) {
       [],
       list.map(
         [
-          #("24h", "executed/local-24h-32vcpu/24h-32vcpu-live.ipynb"),
-          #("168h", "executed/local-seven-day/7d-workstation-live-run.ipynb"),
-          #("720h", "30d-hindcast.ipynb"),
+          #("Global · compute", "global-heavy", "batch-performance.ipynb"),
+          #(
+            "Global · wall and compute",
+            "global-heavy-times",
+            "batch-performance.ipynb",
+          ),
+          #("CPU · 12 h", "cpu-batches", "batch-performance.ipynb"),
+          #("RTX 4090 · 0.25°", "marola-batches", "batch-performance.ipynb"),
+          #(
+            "RTX 4090 · 124 × 7 d",
+            "rtx4090-monthly",
+            "batch-performance.ipynb",
+          ),
+          #(
+            "24 h",
+            "gfs-metocean714-24h" <> suffix,
+            "24h-quarter-degree-benchmark.ipynb",
+          ),
+          #(
+            "168 h",
+            "gfs-metocean714-168h" <> suffix,
+            "7d-quarter-degree-benchmark.ipynb",
+          ),
+          #("720 h", "atlantic-hindcast-720h" <> suffix, "30d-hindcast.ipynb"),
         ],
         fn(pair) {
-          let #(hours, path) = pair
+          let #(hours, image, path) = pair
           html.figure([], [
             html.div([attribute.class("drawing")], [
               html.a([attribute.href(blob <> "notebooks/" <> path)], [
                 html.img([
-                  attribute.src(
-                    up(l) <> "bench/forecast-" <> hours <> suffix <> ".png",
-                  ),
+                  attribute.src(up(l) <> "bench/" <> image <> ".png"),
                   attribute.alt(hours <> " · " <> t(l, "benchmark.alt")),
                   attribute.attribute("loading", "lazy"),
                 ]),
@@ -550,17 +564,20 @@ fn python(l: String) -> Element(msg) {
   section("python", t(l, "python.title"), [
     p(t(l, "python.intro")),
     p(t(l, "python.install")),
-    html.pre([], [html.code([], [html.text("python -m pip install ww3-gpu==0.3.1")])]),
+    html.pre([], [
+      html.code([], [html.text("python -m pip install ww3-gpu==1.0.0")]),
+    ]),
     html.pre([], [
       html.code([], [
         html.text(
-          "from ww3_gpu import run\n\n"
-          <> "run(\n"
-          <> "    \"/opt/ww3-gpu\",\n"
-          <> "    case=\"smoke\",\n"
-          <> "    gpu=True,\n"
-          <> "    kokkos=\"resident\",\n"
-          <> "    output_dir=\"./ww3-runs\",\n"
+          "from pathlib import Path\n"
+          <> "from ww3_gpu import BuiltInCase, Kokkos, KokkosPreset, WaveRunner\n\n"
+          <> "runner = WaveRunner(root=Path(\"/opt/ww3-gpu\"))\n"
+          <> "runner.run_ocean_wave_forecast(\n"
+          <> "    runtime=Kokkos.Hybrid,\n"
+          <> "    case=BuiltInCase.SMOKE,\n"
+          <> "    kokkos=KokkosPreset.RESIDENT,\n"
+          <> "    output_dir=Path(\"./ww3-runs\"),\n"
           <> ")",
         ),
       ]),

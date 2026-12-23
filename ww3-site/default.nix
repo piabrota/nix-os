@@ -7,23 +7,19 @@
 # the build if the output names any store path, so gleam and node never reach the closure.
 { lib, stdenvNoCC, fetchFromGitHub, fetchurl, gleam, nodejs, pandoc, python3Packages }:
 let
-  rev = "197a0635f580c30a7efe538d50ba976154aef42e";
+  rev = "a1c74cf74e56e7c18bd428b011228edfd24b1aed";
   # The number of commits up to rev (`git rev-list --count`), which the page shows; the source has
   # no .git, so `piabrota pins one ww3` counts them and writes it here with rev.
-  commits = 1468;
+  commits = 1521;
   ww3gpu = fetchFromGitHub {
     owner = "h0ffmann";
     repo = "ww3-gpu";
     inherit rev;
-    hash = "sha256-fqnRI6NNf9ZVqrQS4cnlHC71Gfk9NwXWo4EjCYhnMUs=";
+    hash = "sha256-WsYh8zGtmS9o1Z9h2V1ebzg/7F4HPHYLYlAZvwrscws=";
   };
   mergeSample = fetchurl {
     url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/e529111dc3f4c76d82ed23ba9b4e0937231ead10/site/data/merged-prs-2026-12-16.tsv";
     hash = "sha256-tqxZ1KEEFFN1B1OdolTsF2o6xfqrrYrOX5fk1BHJ4B0=";
-  };
-  pythonReadme = fetchurl {
-    url = "https://raw.githubusercontent.com/h0ffmann/ww3-gpu/v0.3.1/python/README.md";
-    hash = "sha256-5wgxAtPXSci3huWATzO376YYVfsM9a+AgXQ6KMgsqEc=";
   };
   # Every hex package either manifest.toml locks, at its checksum, so the build runs offline.
   hex = dir: map
@@ -91,10 +87,9 @@ stdenvNoCC.mkDerivation {
     gleam run -m ww3_gpu_site/prerender_lineage_ja_jp --no-print-progress > $out_dir/ja-JP/lineage/index.html
     cp -R static/. $out_dir/
     sed -e '1s/.*/# User guide/' \
-      -e '/^Once 0.3.1 appears/d' \
-      -e '/^Until then, install/,+1d' \
-      -e 's|For the original keyword arguments, see the .*|See the [API reference](api.html#compatibility-functions) for the signatures.|' \
-      "${pythonReadme}" > "$TMPDIR/python-guide.md"
+      -e 's|(examples/|(https://github.com/h0ffmann/ww3-gpu/blob/'"${rev}"'/python/examples/|g' \
+      -e 's|(\.\./|(https://github.com/h0ffmann/ww3-gpu/blob/'"${rev}"'/|g' \
+      "$tree/python/README.md" > "$TMPDIR/python-guide.md"
     pandoc --from=gfm --to=rst --output=python-docs/guide.rst "$TMPDIR/python-guide.md"
     sphinx-build -W -b html -d "$TMPDIR/python-doctrees" python-docs "$out_dir/python"
     # ww3-gpu's llms.txt (https://llmstxt.org), byte for byte, at /llms.txt; a pin before the
@@ -103,7 +98,7 @@ stdenvNoCC.mkDerivation {
     if [ -f "$tree/site/data/full-model-timing.tsv" ]; then
       mkdir -p "$out_dir/bench"
       cp "$tree/docs/media/full-model-timing.png" "$out_dir/bench/"
-      cp "$tree/docs/media"/forecast-*.png "$out_dir/bench/"
+      cp "$tree/docs/media"/{gfs-metocean714-*,atlantic-hindcast-*,cpu-batches,marola-batches,rtx4090-monthly,global-heavy,global-heavy-times}.png "$out_dir/bench/"
     fi
     # The Archify figures the page shows, the PNGs committed in ww3-gpu, byte for byte.
     mkdir -p $out_dir/archify

@@ -1,5 +1,5 @@
 project = "WW3-GPU for Python"
-release = "0.3.1"
+release = "1.0.0"
 html_theme = "alabaster"
 html_theme_options = {"description": f"Python package {release}"}
 html_favicon = "../static/favicon.svg"
