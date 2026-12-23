@@ -118,8 +118,7 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::${{ matrix.node }} has no address secret yet; not deployed (docs/DEPLOY.md, \"A second host\")."
           fi
-      # DEPLOY_KNOWN_HOSTS holds one line per host. Before install-nix-action so the `always()`
-      # summary step at the end can still reach the host when a step in between fails.
+      # DEPLOY_KNOWN_HOSTS holds one line per host.
       - name: SSH key and pinned host key
         if: steps.host.outputs.ready == 'true'
         env:
@@ -130,6 +129,25 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'EOF'
+          Host *
+            BatchMode yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 15
+            ConnectionAttempts 3
+          EOF
+
+      - name: Check deploy SSH access
+        id: ssh
+        if: steps.host.outputs.ready == 'true'
+        env:
+          SSH_USER: ${{ inputs.ssh_user || 'deploy' }}
+          NODE: ${{ matrix.node }}
+        run: |
+          if ! ssh "$SSH_USER@$DEPLOY_HOST" true; then
+            echo "::error::SSH preflight failed for $NODE. Check the SSH error above and rerun the failed job once the host is reachable."
+            exit 1
+          fi
 
       - uses: cachix/install-nix-action@v32
         if: steps.host.outputs.ready == 'true'
@@ -192,13 +210,15 @@ jobs:
             'sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations +5'
 
       - name: Machine specs after the deploy
-        if: always() && steps.host.outputs.ready == 'true'
+        if: always() && steps.ssh.outcome == 'success'
         env:
           SSH_USER: ${{ inputs.ssh_user || 'deploy' }}
         run: |
           {
             echo '### ${{ matrix.node }} after deploy of `'"$GITHUB_SHA"'`'
             echo '```'
-            ssh -o BatchMode=yes "$SSH_USER@$DEPLOY_HOST" piabrota specs
+            if ! ssh -o BatchMode=yes "$SSH_USER@$DEPLOY_HOST" piabrota specs; then
+              echo 'Machine specs unavailable.'
+            fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
