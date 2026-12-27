@@ -5,7 +5,7 @@
 , fetchFromGitHub
 }:
 let
-  rev = "4002266a00ee3d48d0185eac885f4aae5b66ca05";
+  rev = "6fcdd4b181d9ea1f6a68b3962490b27552f4baac";
 in
 stdenvNoCC.mkDerivation {
   pname = "h0ffmann-site";
@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
     owner = "h0ffmann";
     repo = "h0ffmann";
     inherit rev;
-    hash = "sha256-u9+iJ/D1ebtUOwWdiuveGN6V/S+pzpFT9ZR6O9zOeto=";
+    hash = "sha256-VsxwCahwk6jYagiuP7fe+amvKArNHeMlVEhvHAk6GvY=";
   };
   dontConfigure = true;
   dontBuild = true;
