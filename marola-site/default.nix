@@ -6,12 +6,12 @@
 # app image it pins (marola-image), site/areas.json, the base map pin and its extract script.
 { lib, callPackage, fetchFromGitHub }:
 let
-  rev = "0afb239113dc3f2b9a15a4129c45de1457a50ca2";
+  rev = "19fc11924cb57001a2933b21dad794d37607c862";
   src = fetchFromGitHub {
     owner = "marola-dev";
     repo = "marola-site";
     inherit rev;
-    hash = "sha256-ldq0ry9jsbUlUeYpgBgY9NRfKSuyDCjTrcX12+1OYYQ=";
+    hash = "sha256-3ieYqq6JlX71S9vHAxGUuvXRSH979f+3cQn8a2us4fI=";
   };
 in
 (callPackage "${src}/nix/package.nix" { }).overrideAttrs (old: {
