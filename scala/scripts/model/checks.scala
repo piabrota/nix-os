@@ -1,39 +1,5 @@
 package piabrota.scripts
 
-// The checks of the repository's own files: Hermes's context files, the favicon build and the
-// video render path.
-
-/** How close a context file is to Hermes's cut. */
-enum ContextLevel(val label: String, val annotation: Option[String]):
-  case Ok extends ContextLevel("ok", None)
-  case Warn extends ContextLevel("WARN", Some("warning"))
-  case Fail extends ContextLevel("FAIL", Some("error"))
-
-/** context-size's settings: the checkout, and whether to write GitHub annotations (GITHUB_ACTIONS). */
-final case class ContextConfig(root: os.Path, annotate: Boolean)
-
-object ContextConfig:
-  // Hermes cuts a context file at 32000 characters (agent.prompt_builder logs 'Context file X
-  // TRUNCATED') and drops the middle. Warn from a margin of 2000.
-  val limit = 32000
-  val warnFrom = 30000
-  val files = List("AGENTS.md", "hermes/AGENTS.md", "hermes/SOUL.md")
-
-/** One expectation of favicon-files-check. */
-final case class FileCheck(desc: String, got: Any, want: Any):
-  def passed: Boolean = got == want
-  def render: String = s"FAIL $desc: got [$got], want [$want]"
-
-/** The files of the favicon build. */
-object FaviconOutput:
-  val touchIcon = "apple-touch-icon.png"
-  val ico = "favicon.ico"
-  val svg = "favicon.svg"
-  val files = List(touchIcon, ico, svg)
-  val icoSizes = List(16, 32, 48)
-  val touchPx = 180
-  val png: List[Byte] = List(0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n').map(_.toByte)
-
 /** One scene of the dummy video: its name, its tone and its gradient. */
 final case class Scene(name: String, freq: Int, from: String, to: String)
 
