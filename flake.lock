@@ -9,11 +9,11 @@
         "utils": "utils"
       },
       "locked": {
-        "lastModified": 1796424812,
-        "narHash": "sha256-ea7wYJkqFgqdr4+mw1XCdykljxRPCiLioTpwLPr5jXg=",
+        "lastModified": 1798042246,
+        "narHash": "sha256-kGDkmMIvKt7Kiq3tzIa+iHVVG2SPH+6tNcbm57sp65U=",
         "owner": "serokell",
         "repo": "deploy-rs",
-        "rev": "34e1c5895f8bfd00e2dfb12548c0041407dce717",
+        "rev": "0ce0cab976b2b9fad4ebbe21d366300830f4a67a",
         "type": "github"
       },
       "original": {
@@ -122,11 +122,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796497007,
-        "narHash": "sha256-OLXAYm7X3o5DT6GcQrD/RzZ5EzR1gPrAja/KVTvVoYI=",
+        "lastModified": 1798352416,
+        "narHash": "sha256-e0jogXX42wvpUDI79vi/0GgBs1K/xAJu6daHdp/55ac=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "3c1b4aef12b6d7161428c0a4caf721a9ebc69277",
+        "rev": "505a3d0ea1cff0c36bfe65abd7497257969d9071",
         "type": "github"
       },
       "original": {
