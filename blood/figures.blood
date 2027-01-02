@@ -1,0 +1,90 @@
+namespace piabrota
+
+test "lock line includes the source, look, crop and git pin" {
+    assert lock_line("pt/example", "a", "b", "c", "123456789") == "pt/example\tba7816bf8f01cfea-1234567\n"
+}
+
+priv fn lock_line(slug: str, source: [u8], look: [u8], crop: [u8], pin: str) -> str {
+    let hash = std.crypto.Sha256.new()
+    hash.update(source)
+    hash.update(look)
+    hash.update(crop)
+    let digest = std.enc.hex_32(hash.finish())
+    "$slug\t${digest[0..16]}-${pin[0..7]}\n"
+}
+
+priv fn figure_names(dir: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let names: Vec<str> = []
+    for prefix in ["", "pt/"] {
+        let path = "$dir/$prefix"
+        if !std.sys.Fs.exists(path)? { continue }
+        let group: Vec<str> = []
+        for entry in std.sys.Fs.list(path)? {
+            if entry.kind == .File && entry.name.ends_with(".json") {
+                group.push("$prefix${entry.name[0..entry.name.len() - 5]}")
+            }
+        }
+        group.sort()
+        for name in group { names.push(name.clone()) }
+    }
+    names
+}
+
+priv fn figure_problem(root: str, slug: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let png = "docs/img/$slug.png"
+    let copy = "wiki/img/$slug.png"
+    let image = std.sys.Fs.read("$root/$png") ?? []
+    if image.is_empty() { return .Some("no PNG for docs/archify/$slug.json; run just figure") }
+    if image != (std.sys.Fs.read("$root/$copy") ?? []) {
+        return .Some("$copy is not $png; run just figure")
+    }
+    let link = "](img/$slug.png)"
+    if slug.starts_with("pt/") {
+        for file in std.fs_ops.walk_dir("$root/wiki")? {
+            if !file.is_dir && file.path.ends_with(".md") && std.sys.Fs.read_text(file.path)?.contains(link) {
+                return .None
+            }
+        }
+        return .Some("no wiki page shows img/$slug.png")
+    }
+    if !std.sys.Fs.read_text("$root/docs/FIGURES.md")?.contains(link) {
+        return .Some("docs/FIGURES.md does not show img/$slug.png")
+    }
+    .None
+}
+
+priv fn figures(check: bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let root = repo_root()
+    let dir = "$root/docs/archify"
+    let names = figure_names(dir)?
+    if check {
+        for slug in names {
+            if figure_problem(root, slug)? is .Some(problem) {
+                std.sys.Stdio.eprintln("figure-check: $problem")
+                return 1
+            }
+        }
+    }
+    let git = std.sys.command("git")
+    git.cwd = root.clone()
+    git.args = ["ls-files", "-s", "vendor/archify"]
+    let output: Option<std.sys.Output> = try std.sys.Process.run(git)
+    let pin = if output is .Some(result) { result.stdout.split(" ").get(1) ?? "" } else { "" }
+    if pin.len() < 7 {
+        std.sys.Stdio.eprintln("cannot read the vendor/archify pin from the Git index")
+        return 1
+    }
+    let look = std.sys.Fs.read("$dir/piabrota.css")?
+    let crop = std.sys.Fs.read("$dir/crop.tsv")?
+    let lock = ""
+    for slug in names {
+        lock.push(lock_line(slug, std.sys.Fs.read("$dir/$slug.json")?, look, crop, pin))
+    }
+    if !check { std.sys.Stdio.write_out(lock)?; return 0 }
+    if (std.sys.Fs.read_text("$dir/figures.lock") ?? "") != lock {
+        std.sys.Stdio.eprintln("figure-check: a source, the look or the Archify pin changed since the PNG; run just figure")
+        return 1
+    }
+    std.sys.Stdio.write_out("figure-check: ok\n")?
+    0
+}

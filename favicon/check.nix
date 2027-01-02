@@ -1,7 +1,7 @@
 # Checks of the favicon build (favicon/default.nix). The rules on the SVG are pure Nix, evaluated
 # here: it is the drawing of parts.eye (the same viewBox, radius, path, circles and colours, in
 # order), and the other copies of the mark carry the same shapes. The build runs xmllint on the SVG
-# and `piabrota favicon-files-check` (scala/scripts/FaviconFiles.scala) on the ICO and the PNG,
+# and `piabrota favicon-files-check` (blood/favicon.blood) on the ICO and the PNG,
 # whose bytes Nix cannot read. `failures` is the list of the SVG checks that fail, for `nix eval`.
 { lib, callPackage, runCommand, libxml2, favicon }:
 let

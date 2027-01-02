@@ -1,8 +1,7 @@
 # scala/
 
-Every script of this repository, in Scala 3, built into one Scala Native binary: `piabrota`.
-`piabrota <command> [args...]` runs one script; `piabrota --help` lists them. The binary needs only
-glibc, so no JVM reaches a box (AGENTS.md, "Resource budget", rule 4).
+The `piabrota` CLI runs Scala Native and Blood commands. Use `piabrota --help` to list them.
+Nix builds both executables and keeps the compilers and JVM off the hosts.
 
 The approach comes from [arturaz/nixos-conf-scala-scripts-comparison](https://github.com/arturaz/nixos-conf-scala-scripts-comparison):
 scripts that do what CLI tools do (subprocesses, files, JSON, exit codes) in plain Scala 3 with
@@ -32,7 +31,30 @@ just scala-lock     # after a version changes in project.scala
 nix run .#piabrota -- <command> [args...]
 ```
 
-## Adding a script
+## Blood commands
+
+The CLI delegates `context-size`, `deepwiki-check`, `figure-check`, `figure-lock` and
+`favicon-files-check` to [Blood](../blood/). The executable uses Anomaly Blood 0.0.30
+on x86_64 Linux. The compiler archive and its checksum are pinned in [default.nix](../blood/default.nix).
+
+```console
+nix develop .#blood -c sh -c 'cd blood && blood test'
+nix build .#piabrota-blood -L
+nix run .#piabrota-blood -- figure-check
+nix build .#piabrota -L
+nix run .#piabrota -- figure-check
+```
+
+The first build checks, lints, compiles and tests the Blood package. The second builds
+the integrated CLI and runs the remaining Scala tests. Nix substitutes the absolute helper
+path in `lib/Script.scala` and retains the helper through a symlink in `libexec`. The Scala
+development shell puts the same helper on PATH.
+
+To port a command, add its handler and tests under `blood/`, dispatch it in `blood/main.blood`
+and register it with `Command.blood(name, summary)` in the area's `package.scala`. Compare
+stdout, stderr and exit codes against the previous CLI before deleting its Scala implementation.
+
+## Existing Scala commands
 
 1. Write `scala/<area>/<Name>.scala` with an `object <Name>` and `def run(args: List[String]): Int`.
 2. Add `Command("<name>", "<one line>", <Name>.run)` to `<area>/package.scala`.

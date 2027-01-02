@@ -1,0 +1,40 @@
+namespace piabrota
+
+test "report uses strict thresholds and counts Unicode code points" {
+    assert report("a", 30000, true) == "ok    a  30000 / 32000\n"
+    assert report("a", 30001, true) == "WARN  a  30001 / 32000 (margin 2000)\n::warning file=a::a 30001 / 32000 (margin 2000)\n"
+    assert report("a", 32000, false) == "WARN  a  32000 / 32000 (margin 2000)\n"
+    assert report("a", 32001, true) == "FAIL  a  32001 / 32000: Hermes drops the middle\n::error file=a::a 32001 / 32000: Hermes drops the middle\n"
+    assert std.text.char_count(std.text.repeat("é🌊", 15500)) == 31000
+}
+
+priv const LIMIT: u64 = 32000
+priv const MARGIN: u64 = 2000
+
+priv fn report(file: str, n: u64, annotate: bool) -> str {
+    let msg = "$n / $LIMIT"
+    if n <= LIMIT - MARGIN { return "ok    $file  $msg\n" }
+    let failed = n > LIMIT
+    let label = if failed { "FAIL" } else { "WARN" }
+    let kind = if failed { "error" } else { "warning" }
+    msg.push(if failed { ": Hermes drops the middle" } else { " (margin $MARGIN)" })
+    let line = "$label  $file  $msg\n"
+    if annotate { line.push("::$kind file=$file::$file $msg\n") }
+    line
+}
+
+priv fn context_size() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let root = repo_root()
+    let annotate = !(std.sys.Env.var("GITHUB_ACTIONS") ?? "").is_empty()
+    let status: u8 = 0
+    for file in ["AGENTS.md", "hermes/AGENTS.md", "hermes/SOUL.md"] {
+        let path = std.path.join(root, file)
+        let info: Option<std.sys.Stat> = try std.sys.Fs.lstat(path)
+        let .Some(meta) = info else { continue }
+        if meta.kind != .File && meta.kind != .Symlink { continue }
+        let n = std.text.char_count(std.sys.Fs.read_text(path)?)
+        std.sys.Stdio.write_out(report(file, n, annotate))?
+        if n > LIMIT { status = 1 }
+    }
+    status
+}

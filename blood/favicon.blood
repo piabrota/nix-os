@@ -1,0 +1,111 @@
+namespace piabrota
+
+priv fn sample_png(px: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_bytes(signature())
+    b.push_u32_be(13)
+    b.push_str("IHDR")
+    b.push_u32_be(px)
+    b.push_u32_be(px)
+    b
+}
+
+test "favicon entries and trailing data" {
+    let ico = std.bytes.Bytes.new()
+    ico.push_u16_le(0)
+    ico.push_u16_le(1)
+    ico.push_u16_le(3)
+    let offset: u32 = 54
+    let sizes: Vec<u8> = [16, 32, 48]
+    for size in sizes {
+        ico.push_byte(size)
+        ico.push_byte(size)
+        ico.push_u16_le(0)
+        ico.push_u16_le(1)
+        ico.push_u16_le(32)
+        ico.push_u32_le(24)
+        ico.push_u32_le(offset)
+        offset += 24
+    }
+    for size in sizes { ico.push_bytes(sample_png(size.to_u32()).view_of()) }
+    let files: Vec<str> = ["apple-touch-icon.png", "favicon.ico", "favicon.svg"]
+    let ok = icon_checks(files, ico.view_of(), sample_png(180).view_of(), true)
+    assert ok.count == 28 && ok.errors.is_empty()
+    files.push("extra")
+    ico.push_byte(0)
+    let bad = icon_checks(files, ico.view_of(), sample_png(64).view_of(), true)
+    assert bad.count == 28 && bad.errors.len() == 3
+    assert bad.errors[0].starts_with("FAIL the output holds the three files only")
+    assert bad.errors[1].starts_with("FAIL ico ends with its last image")
+    assert bad.errors[2] == "FAIL touch icon is 180 by 180 px: got [(64,64)], want [(180,180)]"
+}
+
+test "truncated icons fail without reading outside the file" {
+    assert !icon_checks([], [], [], false).errors.is_empty()
+}
+
+priv struct Checks {
+    count: u64,
+    errors: Vec<str>,
+}
+
+priv fn expect(mut checks: Checks, label: str, got: str, want: str) {
+    checks.count += 1
+    if got != want { checks.errors.push("FAIL $label: got [$got], want [$want]") }
+}
+
+priv fn signature() -> Vec<u8> { [137, 80, 78, 71, 13, 10, 26, 10] }
+
+priv fn icon_checks(files: Vec<str>, ico: [u8], touch: [u8], svg: bool) -> Checks {
+    let c = Checks { count: 0, errors: [] }
+    let expected: Vec<str> = ["apple-touch-icon.png", "favicon.ico", "favicon.svg"]
+    expect(mut c, "apple-touch-icon.png is not empty", "${touch.len() > 0}", "true")
+    expect(mut c, "favicon.ico is not empty", "${ico.len() > 0}", "true")
+    expect(mut c, "favicon.svg is not empty", "$svg", "true")
+    expect(mut c, "the output holds the three files only", std.text.join(files, ", "), std.text.join(expected, ", "))
+    if ico.len() < 54 || touch.len() < 24 {
+        expect(mut c, "icon header", "truncated", "complete")
+        return c
+    }
+    expect(mut c, "ico reserved", "${std.bytes.load_u16_le(ico, 0)}", "0")
+    expect(mut c, "ico type", "${std.bytes.load_u16_le(ico, 2)}", "1")
+    expect(mut c, "ico count", "${std.bytes.load_u16_le(ico, 4)}", "3")
+    let end: u64 = 54
+    let sizes: Vec<u8> = [16, 32, 48]
+    for i in 0..sizes.len() {
+        let at = 6 + i * 16
+        let w = ico[at]
+        let size = std.bytes.load_u32_le(ico, at + 8).to_u64()
+        let start = std.bytes.load_u32_le(ico, at + 12).to_u64()
+        let entry = "ico entry $i"
+        expect(mut c, "$entry width", "$w", "${sizes[i]}")
+        expect(mut c, "$entry height", "${ico[at + 1]}", "${sizes[i]}")
+        expect(mut c, "$entry bits", "${std.bytes.load_u16_le(ico, at + 6)}", "32")
+        expect(mut c, "$entry starts where the last ended", "$start", "$end")
+        end = start + size
+        let valid = size >= 24 && end <= ico.len()
+        let png = valid && std.bytes.starts_with(ico[start..end], signature())
+        expect(mut c, "$entry is a PNG", "$png", "true")
+        let width = if valid { std.bytes.load_u32_be(ico, start + 16) } else { 0 }
+        expect(mut c, "$entry PNG is as wide as its entry", "$width", "$w")
+    }
+    expect(mut c, "ico ends with its last image", "${ico.len()}", "$end")
+    expect(mut c, "touch icon is a PNG", "${std.bytes.starts_with(touch, signature())}", "true")
+    let width = std.bytes.load_u32_be(touch, 16)
+    let height = std.bytes.load_u32_be(touch, 20)
+    expect(mut c, "touch icon is 180 by 180 px", "($width,$height)", "(180,180)")
+    c
+}
+
+priv fn favicon(dir: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let files: Vec<str> = []
+    for item in std.sys.Fs.list(dir)? { files.push(item.name.clone()) }
+    files.sort()
+    let ico = std.sys.Fs.read("$dir/favicon.ico") ?? []
+    let touch = std.sys.Fs.read("$dir/apple-touch-icon.png") ?? []
+    let svg = std.sys.Fs.read("$dir/favicon.svg") ?? []
+    let c = icon_checks(files, ico, touch, !svg.is_empty())
+    for message in c.errors { std.sys.Stdio.write_out("$message\n")? }
+    std.sys.Stdio.write_out("${c.count} checks of the files, ${c.errors.len()} failed\n")?
+    if c.errors.is_empty() { 0 } else { 1 }
+}

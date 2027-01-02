@@ -336,9 +336,10 @@
 
       packages.${system} = {
         inherit (pkgs) deploy-rs;
-        # Every script of this repository, in Scala 3, as one native binary (scala/); its tests
+        # The native CLI (scala/) and its Blood commands (blood/). Their tests
         # run in the build. A module takes a command of it with `(pkgs.callPackage ./scala { }).command`.
         piabrota = pkgs.callPackage ./scala { };
+        piabrota-blood = pkgs.callPackage ./blood { };
         # The PGX release, patched for the store (pgx/package.nix); not in nixpkgs.
         pgx = pkgs.callPackage ./pgx/package.nix { };
         # The eye as favicon.svg, favicon.ico and apple-touch-icon.png (favicon/): served on every vhost.
@@ -384,10 +385,16 @@
         site = pkgs.mkShell {
           packages = [ pkgs.gleam pkgs.nodejs pkgs.just ];
         };
+        blood = pkgs.mkShell {
+          # Avoid auto-detection of a host libLLVM outside the Nix environment.
+          BLOOD_CC = "${pkgs.clang}/bin/clang";
+          packages = [ self.packages.${system}.piabrota-blood.compiler pkgs.clang pkgs.git ];
+        };
+
         # Work on scala/ (`just scala`, `just scala-test`, `just scala-lock`): the same scala-cli,
         # clang and JDK as the Nix build.
         scala = pkgs.mkShell {
-          packages = with self.packages.${system}.piabrota.toolchain; [ scalaCli jdk pkgs.clang pkgs.which pkgs.just ];
+          packages = with self.packages.${system}.piabrota.toolchain; [ scalaCli jdk pkgs.clang pkgs.which pkgs.just self.packages.${system}.piabrota-blood ];
         };
       };
 

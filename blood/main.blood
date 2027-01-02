@@ -1,0 +1,46 @@
+namespace piabrota
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "favicon-files-check" {
+        if args.len() != 2 {
+            std.sys.Stdio.eprintln("usage: piabrota favicon-files-check <favicon output>")
+            return 2
+        }
+        return favicon(args[1])?
+    }
+    if args.len() > 0 && (args[0] == "figure-check" || args[0] == "figure-lock") {
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("usage: piabrota ${args[0]}")
+            return 2
+        }
+        return figures(args[0] == "figure-check")?
+    }
+    if args.len() > 0 && args[0] == "context-size" {
+        return context_size()?
+    }
+    if args.len() > 0 && args[0] == "deepwiki-check" {
+        if args.len() > 2 {
+            std.sys.Stdio.eprintln("usage: piabrota deepwiki-check [wiki.json]")
+            return 2
+        }
+        let path = args.get(1) ?? ".devin/wiki.json"
+        let errors = wiki_problems(std.sys.Fs.read_text(path)?)?
+        for message in errors { std.sys.Stdio.eprintln(message) }
+        return if errors.is_empty() { 0 } else { 1 }
+    }
+    std.sys.Stdio.eprintln("usage: piabrota <context-size|deepwiki-check|favicon-files-check|figure-check|figure-lock> [args...]")
+    2
+}
+
+priv fn repo_root() -> str needs { std.sys.Process } {
+    let git = std.sys.command("git")
+    std.sys.arg(mut git, "rev-parse")
+    std.sys.arg(mut git, "--show-toplevel")
+    let output: Option<std.sys.Output> = try std.sys.Process.run(git)
+    if output is .Some(result) {
+        let path = result.stdout.trim()
+        if !path.is_empty() { return path }
+    }
+    "."
+}

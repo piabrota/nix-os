@@ -20,18 +20,22 @@ permissions:
 
 jobs:
   # The fast checks, on every pull request: formatting, lints, the DeepWiki plan, the figures, the
-  # scripts' binary with its tests (scala/) and two small checks (the metrics page, the favicon).
+  # CLI with its tests (scala/ and blood/) and two small checks (the metrics page, the favicon).
   lint:
     name: lint (builds only the scripts' binary)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
-      - run: nix run nixpkgs#nixpkgs-fmt -- --check flake.nix acme-retry.nix deploy.nix tools.nix loco.nix site.nix pgx.nix hermes.nix hermes-github.nix hermes-web.nix hosts/*/*.nix kubesolo-purge.nix observer.nix pgx/package.nix omp/package.nix pgx/test.nix site/default.nix site/data.nix site/hermes.nix apps.nix apps/notes/default.nix drawings/*.nix mockups/*.nix
+      - run: nix run nixpkgs#nixpkgs-fmt -- --check flake.nix blood/default.nix scala/default.nix acme-retry.nix deploy.nix tools.nix loco.nix site.nix pgx.nix hermes.nix hermes-github.nix hermes-web.nix hosts/*/*.nix kubesolo-purge.nix observer.nix pgx/package.nix omp/package.nix pgx/test.nix site/default.nix site/data.nix site/hermes.nix apps.nix apps/notes/default.nix drawings/*.nix mockups/*.nix
       - run: nix run nixpkgs#statix -- check .
       - run: nix run nixpkgs#deadnix -- --fail .
-      - name: the scripts' binary builds offline and passes its tests (scala/; stand-in programs, no network)
+      - name: the Scala and Blood commands build and pass their offline tests
         run: nix build --print-build-logs .#piabrota
+      - name: the runtime closure includes the Blood helper
+        run: |
+          helper=$(nix path-info .#piabrota-blood)
+          nix path-info --recursive .#piabrota | grep -Fx "$helper"
       - name: every piabrota.art name of the *.nix files is in scripts/domains.txt
         run: ./result/bin/piabrota cert-check --coverage
       - name: the metrics page's fetch, as the browser does it

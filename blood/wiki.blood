@@ -1,0 +1,70 @@
+namespace piabrota
+
+test "valid wiki plan" {
+    assert wiki_problems(r#"{"repo_notes":[],"pages":[{"title":"A","purpose":"p"},{"title":"B","purpose":"q","parent":"A"}]}"#)?.is_empty()
+}
+
+test "empty wiki plan" {
+    assert wiki_problems(r#"{"repo_notes":[]}"#)? == ["pages must list at least one page"]
+}
+
+test "wiki problems preserve diagnostic order" {
+    let json = r#"{"pages":[{"title":"A","purpose":""},{"title":"A","purpose":"p","parent":"Z","page_notes":[{"content":"LONG"}]}]}"#
+    assert wiki_problems(json.replace("LONG", std.text.repeat("🌊", 10001)))? == [
+        "repo_notes is missing (use [] for none)",
+        r#"a page needs a title and a purpose: {"title":"A","purpose":""}"#,
+        "duplicate page title: A",
+        "page A: parent Z is not a page",
+        "a note has 10001 characters: at most 10000",
+    ]
+}
+
+priv fn note_lengths(notes: std.json.Value, mut sizes: Vec<u64>) {
+    if notes is .List { items } {
+        for i in 0..items.len() {
+            let content = items.get(i).get("content") ?? std.json.Value.Null
+            sizes.push(std.text.char_count(content.as_str() ?? ""))
+        }
+    }
+}
+
+priv fn wiki_problems(text: str) -> Vec<str> fails { std.json.Bad } {
+    let plan = std.json.Value.parse(text)?
+    let errors: Vec<str> = []
+    let notes: Vec<u64> = []
+    if plan.get_view("repo_notes").is_none() {
+        errors.push("repo_notes is missing (use [] for none)")
+    }
+    note_lengths(plan.get("repo_notes") ?? .Null, mut notes)
+    let pages = plan.get("pages") ?? std.json.Value.Null
+    let titles: Vec<str> = []
+    let duplicates: Vec<str> = []
+    if !pages.is_array() || pages.len() == 0 { errors.push("pages must list at least one page") }
+    if pages.len() > 30 { errors.push("${pages.len()} pages: at most 30") }
+    if pages is .List { items } {
+        for i in 0..items.len() {
+            let page = items.get(i)
+            let title = (page.get("title") ?? std.json.Value.Null).as_str() ?? ""
+            let purpose = (page.get("purpose") ?? std.json.Value.Null).as_str() ?? ""
+            if title.is_empty() || purpose.is_empty() {
+                errors.push("a page needs a title and a purpose: ${page.encode()}")
+            }
+            if titles.contains(title) && !duplicates.contains(title) { duplicates.push(title.clone()) }
+            titles.push(move title)
+            note_lengths(page.get("page_notes") ?? .Null, mut notes)
+        }
+        duplicates.sort()
+        for title in duplicates { errors.push("duplicate page title: $title") }
+        for i in 0..items.len() {
+            let parent = items.get(i).get("parent") ?? std.json.Value.Null
+            if parent.as_str() is .Some(name) {
+                if !titles.contains(name) { errors.push("page ${titles[i]}: parent $name is not a page") }
+            }
+        }
+    }
+    if notes.len() > 100 { errors.push("${notes.len()} notes: at most 100") }
+    for n in notes {
+        if n > 10000 { errors.push("a note has $n characters: at most 10000") }
+    }
+    errors
+}

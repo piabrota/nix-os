@@ -16,3 +16,8 @@ def warn(message: String): Unit = System.err.println(message)
 
 /** The value of an environment variable, if it is set and not empty (sh's `${NAME:-}`). */
 def env(name: String): Option[String] = sys.env.get(name).filter(_.nonEmpty)
+
+object Command:
+  /** Nix replaces the development executable with its absolute store path. */
+  def blood(name: String, summary: String): Command =
+    Command(name, summary, args => Sh.run("piabrota-blood", name, args))

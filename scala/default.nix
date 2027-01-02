@@ -1,4 +1,4 @@
-# `piabrota`, every script of this repository as one Scala Native binary (scala/README.md). The
+# `piabrota`, the Scala Native CLI and its Blood commands (scala/README.md). The
 # dependencies come from scala/deps.lock.json (`just scala-lock`), each a fixed-output fetch laid
 # out as a Coursier cache, so the build runs offline in the sandbox. The binary needs only glibc:
 # no JVM reaches a box. The tests (`*.test.scala`) run in checkPhase against the built binary.
@@ -19,6 +19,7 @@
 }:
 let
   toolchain = callPackage ./toolchain.nix { };
+  blood = callPackage ../blood { };
   inherit (toolchain) jdk;
 
   central = "https://repo1.maven.org/maven2";
@@ -47,6 +48,10 @@ let
       root = ./.;
       fileset = lib.fileset.fileFilter (f: f.hasExt "scala") ./.;
     };
+
+    postPatch = ''
+      substituteInPlace lib/Script.scala --replace-fail '"piabrota-blood"' '"${blood}/bin/piabrota-blood"'
+    '';
 
     nativeBuildInputs = [ toolchain.scalaCli clang jdk which ];
 
@@ -77,6 +82,9 @@ let
     installPhase = ''
       runHook preInstall
       install -Dm0755 piabrota $out/bin/piabrota
+      # Scala Native stores string literals as UTF-16. Give the Nix reference scanner a plain path.
+      mkdir -p $out/libexec
+      ln -s ${blood}/bin/piabrota-blood $out/libexec/piabrota-blood
       runHook postInstall
     '';
 
@@ -102,7 +110,7 @@ let
     };
 
     meta = {
-      description = "The scripts of piabrota/nix-os, in Scala 3, as one native binary";
+      description = "The piabrota CLI with native Scala and Blood commands";
       license = lib.licenses.mpl20;
       mainProgram = "piabrota";
       platforms = lib.platforms.linux;
